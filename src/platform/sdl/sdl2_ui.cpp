@@ -44,7 +44,6 @@
 #include "lcf/scope_guard.h"
 
 //Multiplayer:
-#include "multiplayer/chat.h"
 #if defined(__APPLE__) && TARGET_OS_OSX
 #  include "platform/macos/macos_utils.h"
 #endif
@@ -758,24 +757,9 @@ void Sdl2Ui::ProcessEvent(SDL_Event &evnt) {
 		case SDL_QUIT:
 			Player::exit_flag = true;
 			return;
-		case SDL_TEXTINPUT:
-			if(Chat::HasInstance())
-				if(Chat::Instance().GetFocus())
-					Chat::Instance().ProcessTextInput(evnt);
 			return;
 		case SDL_KEYDOWN:
-			if(evnt.key.keysym.sym == SDLK_TAB && Chat::HasInstance()) 
-			{
-				Chat::Instance().SetFocus(!Chat::Instance().GetFocus());
-			}
-			if(Chat::HasInstance() && Chat::Instance().GetFocus()) 
-			{
-				Chat::Instance().ProcessKeyDown(evnt);
-			} 
-			else 
-			{
 				ProcessKeyDownEvent(evnt);
-			}
 			return;
 
 		case SDL_KEYUP:

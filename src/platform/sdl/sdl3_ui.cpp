@@ -40,6 +40,7 @@
 #include "keys.h"
 #include "output.h"
 #include "player.h"
+#include "multiplayer/chat_integrated.h"
 #include "bitmap.h"
 #include "lcf/scope_guard.h"
 
@@ -233,6 +234,9 @@ Sdl3Ui::~Sdl3Ui() {
 }
 
 bool Sdl3Ui::vChangeDisplaySurfaceResolution(int new_width, int new_height) {
+#ifdef CHAT_INTEGRATED
+	new_width += CHAT_WIDTH;
+#endif
 	SDL_Texture* new_sdl_texture_game = SDL_CreateTexture(sdl_renderer,
 		texture_format,
 		SDL_TEXTUREACCESS_STREAMING,
@@ -277,7 +281,12 @@ void Sdl3Ui::RequestVideoMode(int width, int height, int zoom, bool fullscreen, 
 
 	// SDL2 documentation says that resolution dependent code should not be used
 	// anymore. The library takes care of it now.
+#ifdef CHAT_INTEGRATED
+	// Multiplayer: reserve room for the integrated chat panel
+	current_display_mode.width = width + CHAT_WIDTH;
+#else
 	current_display_mode.width = width;
+#endif
 	current_display_mode.height = height;
 	current_display_mode.bpp = 32;
 	current_display_mode.zoom = zoom;
@@ -697,8 +706,30 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			Player::exit_flag = true;
 			return;
 
+		case SDL_EVENT_TEXT_INPUT:
+#ifdef CHAT_INTEGRATED
+			if (Chat_Integrated::HasInstance() && Chat_Integrated::GetFocus())
+				Chat_Integrated::ProcessTextInput(evnt);
+#endif
+			return;
+
 		case SDL_EVENT_KEY_DOWN:
+#ifdef CHAT_INTEGRATED
+			if (evnt.key.key == SDLK_TAB && Chat_Integrated::HasInstance()) {
+				Chat_Integrated::SetFocus(!Chat_Integrated::GetFocus());
+			}
+			if(evnt.key.key == SDLK_KP_ENTER && Chat_Integrated::HasInstance()) 
+			{
+				
+			}
+			if (Chat_Integrated::HasInstance() && Chat_Integrated::GetFocus()) {
+				Chat_Integrated::ProcessKeyDown(evnt);
+			} else {
+				ProcessKeyDownEvent(evnt);
+			}
+#else
 			ProcessKeyDownEvent(evnt);
+#endif
 			return;
 
 		case SDL_EVENT_KEY_UP:
@@ -1283,4 +1314,8 @@ bool Sdl3Ui::OpenURL(std::string_view url) {
 	}
 
 	return true;
+}
+
+void* Sdl3Ui::GetNativeWindow() {
+	return sdl_window;
 }

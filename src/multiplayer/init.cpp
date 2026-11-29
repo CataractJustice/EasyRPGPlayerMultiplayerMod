@@ -10,6 +10,9 @@
 #include "main_data.h"
 #include "drawable_mgr.h"
 #include "scene.h"
+#ifdef CHAT_INTEGRATED
+#include "chat_integrated.h"
+#endif
 
 #ifdef __EMSCRIPTEN__
 std::string getGameName()
@@ -147,6 +150,10 @@ void ChangeMap(int map)
 	MultiplayerCharacter::ClearCharacters();
 	sendPacket(MapPacket(map));
 	setCurrentMapId(map);
+	#ifdef CHAT_INTEGRATED
+	Chat_Integrated::refresh();
+	Chat_Integrated::setStatusRoom(map);
+	#endif
 }
 void MultiplayerUpdate() 
 {
@@ -154,6 +161,9 @@ void MultiplayerUpdate()
 	MultiplayerCharacter::UpdateCharacters();
 	updateOwnNametag();
 	UpdateOwnTextBubbles();
+	#ifdef CHAT_INTEGRATED
+	Chat_Integrated::update();
+	#endif
 }
 
 void MultiplayerClose() 

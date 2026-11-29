@@ -538,6 +538,15 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/textbubble.cpp
 )
 
+option(CHAT_INTEGRATED "Enable integrated in-game chat" OFF)
+if(CHAT_INTEGRATED)
+	target_sources(${PROJECT_NAME} PRIVATE
+		src/multiplayer/chat_integrated.h
+		src/multiplayer/chat_integrated.cpp
+	)
+	target_compile_definitions(${PROJECT_NAME} PRIVATE CHAT_INTEGRATED=1)
+endif()
+
 # Multiplayer mod
 # IXWebsocket for standalone connection
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")

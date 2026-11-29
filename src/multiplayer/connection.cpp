@@ -10,6 +10,9 @@
 #include "init.h"
 #include "multiplayerstate.h"
 #include "credentials.h"
+#ifdef CHAT_INTEGRATED
+#include "chat_integrated.h"
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten/websocket.h>
 EMSCRIPTEN_WEBSOCKET_T emsocket;
@@ -136,18 +139,31 @@ void ConnectionUpdate()
 	}
 	#else
 	unsigned short readyState = 0;
+	static bool wasConnected = false;
 
 	if (emsocket != 0 &&
 		emscripten_websocket_get_ready_state(emsocket, &readyState)
 			== EMSCRIPTEN_RESULT_SUCCESS &&
 		readyState == 1) 
 	{
-		EM_ASM({
-			window.parent.EasyRPGMultiplayer.setConnection(true);
-		});
+		if (!wasConnected) {
+			#ifdef CHAT_INTEGRATED
+			Chat_Integrated::setStatusConnection(true);
+			#endif
+			EM_ASM({
+				window.parent.EasyRPGMultiplayer.setConnection(true);
+			});
+			wasConnected = true;
+		}
 	}
 	else 
 	{
+		if (wasConnected) {
+			#ifdef CHAT_INTEGRATED
+			Chat_Integrated::setStatusConnection(false);
+			#endif
+			wasConnected = false;
+		}
 		reconnectTimeout--;
 		if(reconnectTimeout <= 0) 
 		{

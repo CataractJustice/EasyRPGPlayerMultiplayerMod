@@ -114,6 +114,14 @@ public:
 	virtual bool HandleErrorOutput(const std::string & /* message */) { return false; }
 
 	/**
+	 * Gets the native window handle (SDL_Window* on SDL platforms).
+	 * Used for text input and clipboard operations.
+	 *
+	 * @return native window handle or nullptr if not available
+	 */
+	virtual void* GetNativeWindow() { return nullptr; }
+
+	/**
 	 * Gets if fullscreen mode is active.
 	 *
 	 * @return whether fullscreen mode is active.

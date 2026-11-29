@@ -86,6 +86,11 @@ namespace Input {
 		FAST_FORWARD_B,
 		TOGGLE_FULLSCREEN,
 		TOGGLE_ZOOM,
+		CHAT_FOCUS,
+		CHAT_UNFOCUS,
+		CHAT_UP,
+		CHAT_DOWN,
+		CHAT_TOGGLE_GLOBAL,
 		BUTTON_COUNT
 	};
 
@@ -132,7 +137,12 @@ namespace Input {
 		"FAST_FORWARD_A",
 		"FAST_FORWARD_B",
 		"TOGGLE_FULLSCREEN",
-		"TOGGLE_ZOOM");
+		"TOGGLE_ZOOM",
+		"CHAT_FOCUS",
+		"CHAT_UNFOCUS",
+		"CHAT_UP",
+		"CHAT_DOWN",
+		"CHAT_TOGGLE_GLOBAL");
 	static_assert(kInputButtonNames.size() == static_cast<size_t>(BUTTON_COUNT));
 
 	constexpr auto kInputButtonHelp = lcf::makeEnumTags<InputButton>(
@@ -178,7 +188,12 @@ namespace Input {
 		"Run the game at x{} speed",
 		"Run the game at x{} speed",
 		"Toggle Fullscreen mode",
-		"Toggle Window Zoom level");
+		"Toggle Window Zoom level",
+		"Focus chat input",
+		"Unfocus chat input",
+		"Scroll chat up",
+		"Scroll chat down",
+		"Toggle global chat visibility");
 	static_assert(kInputButtonHelp.size() == static_cast<size_t>(BUTTON_COUNT));
 
 	/**
@@ -194,6 +209,11 @@ namespace Input {
 			case TOGGLE_ZOOM:
 			case FAST_FORWARD_A:
 			case FAST_FORWARD_B:
+			case CHAT_FOCUS:
+			case CHAT_UNFOCUS:
+			case CHAT_UP:
+			case CHAT_DOWN:
+			case CHAT_TOGGLE_GLOBAL:
 				return true;
 			default:
 				return false;

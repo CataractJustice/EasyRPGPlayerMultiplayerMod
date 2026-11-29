@@ -41,6 +41,11 @@ void setUserNametagById(const std::string& userId64, const std::string& username
 	MultiplayerCharacter::characters[userId]->SetNametag(username);
 }
 
+void setChatInputState(bool focused, const std::string& inputText, int caretPosition, int selectionStart, int selectionEnd) 
+{
+
+}
+
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
@@ -49,5 +54,6 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("unsetOwnSprite", &restoreRealSprite);
 	emscripten::function("getMapPlayerCount", &getMapPlayerCount);
 	emscripten::function("setUserNametagById", &setUserNametagById);
+	emscripten::function("setChatInputState", &setChatInputState);
 }
 #endif

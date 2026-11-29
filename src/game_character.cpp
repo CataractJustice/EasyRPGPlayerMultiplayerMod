@@ -1313,6 +1313,6 @@ void Game_Character::SetTransparency(int value) {
 	data()->transparency = Utils::Clamp(value, 0, 7);
 	if(GetType() == Player) 
 	{
-		sendPacket(OTransparencyPacket(value));
+		sendPacket(OTransparencyPacket(data()->transparency));
 	}
 }

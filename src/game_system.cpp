@@ -41,6 +41,9 @@
 #include "multiplayer/connection.h"
 #include "multiplayer/packets/systempacket.h"
 #include "multiplayer/multiplayerstate.h"
+#ifdef CHAT_INTEGRATED
+#include "multiplayer/chat_integrated.h"
+#endif
 
 Game_System::Game_System()
 	: dbsys(&lcf::Data::system)
@@ -246,9 +249,8 @@ void Game_System::ReloadSystemGraphic() {
 	//Multiplayer
 	sendPacket(OSystemPacket((std::string)GetSystemName()));
 	updateOwnNametagBitmap();
-	#ifdef INTEGRATED_CHAT
-	if(Chat::HasInstance())
-		Chat::Instance().SetSystem(Cache::System(GetSystemName()));
+	#ifdef CHAT_INTEGRATED
+	Chat_Integrated::refresh();
 	#endif
 }
 

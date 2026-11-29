@@ -18,12 +18,10 @@
 #include "packets/nametagpacket.h"
 #include "settings.h"
 #include "multiplayerstate.h"
-#ifdef __EMSCRIPTEN__
+#ifdef CHAT_INTEGRATED
+#include "chat_integrated.h"
+#endif
 #include <emscripten.h>
-#endif
-#ifdef INTEGRATED_CHAT
-#include "chat.h"
-#endif
 
 void HandleDataPacket(unsigned char* packetData, int byteLength) 
 {
@@ -198,9 +196,8 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			dataOwnerCharacter->CreateMessageBubble(std::string(msg.message));
 		}
 		#ifdef __EMSCRIPTEN__
-		#ifdef INTEGRATED_CHAT
-		if(Chat::HasInstance())
-			Chat::Instance().PushMessage(&msg);
+		#ifdef CHAT_INTEGRATED
+		Chat_Integrated::gotMessage(author, "", std::string(msg.message), isGlobal ? "G" : "L");
 		#else
 		EM_ASM({
 			window.parent.EasyRPGMultiplayer.receiveMessage({
