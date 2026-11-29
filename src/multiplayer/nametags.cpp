@@ -1,4 +1,6 @@
 #include "nametags.h"
+#include <algorithm>
+#include <cstdlib>
 #include "game_character.h"
 #include "sprite.h"
 #include "game_player.h"
@@ -8,6 +10,7 @@
 #include "game_system.h"
 #include "game_screen.h"
 #include "cache.h"
+#include "transition.h"
 namespace Nametags 
 {
 	void UpdateNametagBitmap(Sprite& nametag_sprite, const std::string& nametagUntruncated, const std::string& systemname, const Game_Character* character)
@@ -47,5 +50,57 @@ namespace Nametags
 		nametag_sprite.SetBitmap(bmp);
 		nametag_sprite.SetOx(w / 2);
 		nametag_sprite.SetOy(h);
+	}
+}
+namespace Nametags
+{
+	int Fade::Update(bool visible, int tile_x, int tile_y)
+	{
+		if (has_position && (std::abs(tile_x - last_x) > 1 || std::abs(tile_y - last_y) > 1)) {
+			// Teleported or just placed: don't let the nametag jump, fade it in again here
+			alpha = 0;
+		}
+		has_position = true;
+		last_x = tile_x;
+		last_y = tile_y;
+
+		// Screen transitions draw snapshots of the screen on top of everything.
+		// Stay hidden until the screen is fully shown, then fade in.
+		if (IsScreenTransitioning()) {
+			alpha = 0;
+			return alpha;
+		}
+
+		const int step = (255 + FADE_FRAMES - 1) / FADE_FRAMES;
+		alpha = std::clamp(alpha + (visible ? step : -step), 0, 255);
+		return alpha;
+	}
+
+	bool IsScreenTransitioning()
+	{
+		const auto& transition = Transition::instance();
+		return transition.IsActive() || transition.IsErasedNotActive();
+	}
+
+	void NametagSprite::Draw(Bitmap& dst)
+	{
+		// Checked at draw time: the fade-out snapshot is taken before the
+		// multiplayer update of that frame could hide the nametag.
+		if (IsScreenTransitioning()) {
+			return;
+		}
+		Sprite::Draw(dst);
+	}
+
+	void Fade::Reset()
+	{
+		alpha = 0;
+		has_position = false;
+	}
+
+	void ApplyFade(Sprite& nametag_sprite, int fade_alpha, int character_opacity)
+	{
+		nametag_sprite.SetVisible(fade_alpha > 0);
+		nametag_sprite.SetOpacity(character_opacity * fade_alpha / 255);
 	}
 }

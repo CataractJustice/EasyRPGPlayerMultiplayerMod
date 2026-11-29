@@ -6,8 +6,10 @@
 #include "packets/movespeedpacket.h"
 #include "packets/systempacket.h"
 #include "init.h"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/websocket.h>
+#endif
 #include "sprite.h"
 #include "game_player.h"
 #include "main_data.h"
@@ -30,6 +32,7 @@ std::string realSpriteSheet = "";
 int realSpriteIndex = -1;
 
 std::unique_ptr<Sprite> own_nametag_sprite;
+Nametags::Fade own_nametag_fade;
 
 const std::string& getClientUsername()
 {
@@ -93,7 +96,7 @@ void updateOwnNametag()
 		if (scene_map) {
 			auto old_list = &DrawableMgr::GetLocalList();
 			DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
-			own_nametag_sprite = std::make_unique<Sprite>();
+			own_nametag_sprite = std::make_unique<Nametags::NametagSprite>();
 			DrawableMgr::SetLocalList(old_list);
 			updateOwnNametagBitmap();
 		}
@@ -101,15 +104,25 @@ void updateOwnNametag()
 
 	if (own_nametag_sprite) {
 		bool visible = getShouldDisplayOwnNametag() && Main_Data::game_player->IsVisible();
-		own_nametag_sprite->SetVisible(visible);
-		if (visible) {
+		int fade = own_nametag_fade.Update(visible, Main_Data::game_player->GetX(), Main_Data::game_player->GetY());
+		Nametags::ApplyFade(*own_nametag_sprite, fade, Main_Data::game_player->GetOpacity());
+		if (fade > 0) {
 			own_nametag_sprite->SetX(Main_Data::game_player->GetScreenX());
-			own_nametag_sprite->SetY(Main_Data::game_player->GetScreenY() - 32 + 10);
+			own_nametag_sprite->SetY(Main_Data::game_player->GetScreenY() - Nametags::OFFSET_Y);
 			own_nametag_sprite->SetZ(Priority_EventsAbove + 1000);
-			own_nametag_sprite->SetOpacity(Main_Data::game_player->GetOpacity());
 			own_nametag_sprite->SetTone(Main_Data::game_screen->GetTone());
 			own_nametag_sprite->SetFlashEffect(Main_Data::game_player->GetFlashColor());
 		}
+	}
+}
+
+void resetOwnNametag()
+{
+	// Map change: hide right away so the old position is never shown on the
+	// new map; it fades in again once the map has finished fading in
+	own_nametag_fade.Reset();
+	if (own_nametag_sprite) {
+		own_nametag_sprite->SetVisible(false);
 	}
 }
 
@@ -172,7 +185,7 @@ void getCustomSprite(std::string& sheet, int& index)
 namespace Settings {
 
 	bool Reconnect(Input::InputButton action) {
-		emscripten_websocket_deinitialize();
+		ConnectionReconnect();
 		return true;
 	}
 

@@ -11,8 +11,10 @@
 #include <algorithm>
 #include <cmath>
 #include <math.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/websocket.h>
+#endif
 
 namespace Game_Multiplayer {
 

@@ -7,6 +7,9 @@
 #include "init.h"
 #include "multiplayercharacter.h"
 #include "output.h"
+#ifdef CHAT_INTEGRATED
+#include "chat_integrated.h"
+#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
 void sendName(const std::string& username) {
@@ -41,11 +44,6 @@ void setUserNametagById(const std::string& userId64, const std::string& username
 	MultiplayerCharacter::characters[userId]->SetNametag(username);
 }
 
-void setChatInputState(bool focused, const std::string& inputText, int caretPosition, int selectionStart, int selectionEnd) 
-{
-
-}
-
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
@@ -54,6 +52,12 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("unsetOwnSprite", &restoreRealSprite);
 	emscripten::function("getMapPlayerCount", &getMapPlayerCount);
 	emscripten::function("setUserNametagById", &setUserNametagById);
-	emscripten::function("setChatInputState", &setChatInputState);
+#ifdef CHAT_INTEGRATED
+	// Integrated chat display, fed by the web chat (frontend integrated-chat.js)
+	emscripten::function("addChatMessage", &Chat_Integrated::addMessage);
+	emscripten::function("setChatInputState", &Chat_Integrated::setInputState);
+	emscripten::function("showChatInfo", &Chat_Integrated::showInfo);
+	emscripten::function("clearChatMessages", &Chat_Integrated::clearMessages);
+#endif
 }
 #endif

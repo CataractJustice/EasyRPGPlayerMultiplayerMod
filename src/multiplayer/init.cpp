@@ -3,7 +3,9 @@
 #include "output.h"
 #include "packets/mappacket.h"
 #include "multiplayer/multiplayercharacter.h"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "textbubble.h"
@@ -150,6 +152,7 @@ void ChangeMap(int map)
 	MultiplayerCharacter::ClearCharacters();
 	sendPacket(MapPacket(map));
 	setCurrentMapId(map);
+	resetOwnNametag();
 	#ifdef CHAT_INTEGRATED
 	Chat_Integrated::refresh();
 	Chat_Integrated::setStatusRoom(map);

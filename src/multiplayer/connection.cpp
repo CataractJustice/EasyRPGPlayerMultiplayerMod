@@ -254,3 +254,16 @@ void ConnectionClose()
 	webSocketPtr->stop();
 	#endif
 }
+
+void ConnectionReconnect()
+{
+	#ifdef __EMSCRIPTEN__
+	// Closes the sockets, ConnectionUpdate opens a new connection
+	emscripten_websocket_deinitialize();
+	#else
+	if (webSocketPtr) {
+		webSocketPtr->stop();
+		webSocketPtr->start();
+	}
+	#endif
+}

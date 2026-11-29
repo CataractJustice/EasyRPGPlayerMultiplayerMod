@@ -13,3 +13,4 @@ void sendPacket(const T& packet)
 	sendMessage((unsigned char*)&packet, sizeof(T));
 }
 void ConnectionClose();
+void ConnectionReconnect();

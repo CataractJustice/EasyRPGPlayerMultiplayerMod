@@ -45,7 +45,7 @@ void Sprite_Character::Draw(Bitmap &dst) {
 
 	SetFlashEffect(character->GetFlashColor());
 
-	SetOpacity(character->GetOpacity());
+	SetOpacity(character->GetOpacity() * fade_alpha / 255);
 
 	SetX(character->GetScreenX() + x_offset);
 	SetY(character->GetScreenY() + y_offset);

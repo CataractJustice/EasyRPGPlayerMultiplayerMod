@@ -88,6 +88,9 @@
 
 //Multiplayer
 #include "multiplayer/init.h"
+#ifdef CHAT_INTEGRATED
+#include "multiplayer/chat_integrated.h"
+#endif
 
 #if defined(__ANDROID__) && !defined(USE_LIBRETRO)
 #include "platform/android/android.h"
@@ -681,6 +684,15 @@ Game_Config Player::ParseCommandLine() {
 		}
 		if (cp.ParseNext(arg, 0, "--no-log-color")) {
 			Output::SetTermColor(false);
+			continue;
+		}
+		// Multiplayer: must be parsed before the UI is created, it changes the screen width
+		if (cp.ParseNext(arg, 0, {"--integrated-chat", "--no-integrated-chat"})) {
+#ifdef CHAT_INTEGRATED
+			Chat_Integrated::SetEnabled(arg.ArgIsOn());
+#else
+			Output::Debug("Integrated chat is not available on this platform");
+#endif
 			continue;
 		}
 		if (cp.ParseNext(arg, 1, "--language")) {
@@ -1512,6 +1524,8 @@ Engine options:
  --log-file FILE      Path to the logfile. The Player will write diagnostic
                       messages to this file.
  --new-game           Skip the title scene and start a new game directly.
+ --integrated-chat    Show the multiplayer chat inside the game window.
+                      Disable with --no-integrated-chat.
  --no-log-color       Disable colors in terminal log.
  --no-rtp             Disable support for the Runtime Package (RTP).
  --patch-antilag-switch SWITCH

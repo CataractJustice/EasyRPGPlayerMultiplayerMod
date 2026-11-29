@@ -46,7 +46,7 @@ void MultiplayerCharacter::Update()
 		if (scene_map) {
 			auto old_list = &DrawableMgr::GetLocalList();
 			DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
-			this->nametag_sprite = std::make_unique<Sprite>();
+			this->nametag_sprite = std::make_unique<Nametags::NametagSprite>();
 			DrawableMgr::SetLocalList(old_list);
 			Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
 		}
@@ -62,16 +62,24 @@ void MultiplayerCharacter::Update()
 		this->Flash(flashR, flashG, flashB, flashP, flashT);
 	}
 
-	if (this->IsVisible() && this->sprite) 
+	if (this->sprite)
 	{
-		this->sprite->Update();
-		this->sprite->SetFlashEffect(this->GetFlashColor());
+		// Fade in when appearing/teleporting and out when hidden, like the nametag
+		int fade = this->sprite_fade.Update(this->IsVisible(), this->GetX(), this->GetY());
+		if (this->IsVisible())
+		{
+			this->sprite->Update();
+			this->sprite->SetFlashEffect(this->GetFlashColor());
+		}
+		this->sprite->SetFadeAlpha(fade);
+		this->sprite->SetVisible(fade > 0);
 	}
 
 	if (this->nametag_sprite) {
 		bool visible = getShouldDisplayNametags() && this->IsVisible() && !this->nametag.empty();
-		this->nametag_sprite->SetVisible(visible);
-		if (visible) {
+		int fade = this->nametag_fade.Update(visible, this->GetX(), this->GetY());
+		Nametags::ApplyFade(*this->nametag_sprite, fade, this->GetOpacity());
+		if (fade > 0) {
 			unsigned int stackHeight = 0;
 			if(getShouldDisplayOwnNametag() && this->GetX() == Main_Data::game_player->GetX() && this->GetY() == Main_Data::game_player->GetY()) 
 			{
@@ -85,9 +93,8 @@ void MultiplayerCharacter::Update()
 				}
 			}
 			this->nametag_sprite->SetX(this->GetScreenX());
-			this->nametag_sprite->SetY(this->GetScreenY() - 32 + 10 - (8) * stackHeight);
+			this->nametag_sprite->SetY(this->GetScreenY() - Nametags::OFFSET_Y - Nametags::STACK_HEIGHT * stackHeight);
 			this->nametag_sprite->SetZ(Priority_EventsAbove + 1000);
-			this->nametag_sprite->SetOpacity(this->GetOpacity());
 			this->nametag_sprite->SetTone(Main_Data::game_screen->GetTone());
 			this->nametag_sprite->SetFlashEffect(this->GetFlashColor());
 		}
@@ -165,7 +172,7 @@ MultiplayerCharacter::MultiplayerCharacter(uint64_t id) : Game_PlayerBase(MPlaye
 		DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
 	}
 	sprite = std::make_unique<Sprite_Character>(this);
-	nametag_sprite = std::make_unique<Sprite>();
+	nametag_sprite = std::make_unique<Nametags::NametagSprite>();
 	if (scene_map) {
 		DrawableMgr::SetLocalList(old_list);
 	}
