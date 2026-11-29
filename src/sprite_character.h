@@ -49,6 +49,12 @@ public:
 	void Update();
 
 	/**
+	 * Multiplayer: extra opacity factor (0-255) applied on top of the
+	 * character opacity, used to fade other players in and out.
+	 */
+	void SetFadeAlpha(int alpha) { fade_alpha = alpha; }
+
+	/**
 	 * Gets game character.
 	 *
 	 * @return game character.
@@ -94,6 +100,7 @@ private:
 	int x_offset = 0;
 	int y_offset = 0;
 	bool refresh_bitmap = false;
+	int fade_alpha = 255;
 
 	void OnTileSpriteReady(FileRequestResult*);
 	void OnCharSpriteReady(FileRequestResult*);

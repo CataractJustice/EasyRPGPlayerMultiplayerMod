@@ -235,7 +235,8 @@ Sdl3Ui::~Sdl3Ui() {
 
 bool Sdl3Ui::vChangeDisplaySurfaceResolution(int new_width, int new_height) {
 #ifdef CHAT_INTEGRATED
-	new_width += CHAT_WIDTH;
+	if (Chat_Integrated::IsEnabled())
+		new_width += CHAT_WIDTH;
 #endif
 	SDL_Texture* new_sdl_texture_game = SDL_CreateTexture(sdl_renderer,
 		texture_format,
@@ -281,11 +282,11 @@ void Sdl3Ui::RequestVideoMode(int width, int height, int zoom, bool fullscreen, 
 
 	// SDL2 documentation says that resolution dependent code should not be used
 	// anymore. The library takes care of it now.
+	current_display_mode.width = width;
 #ifdef CHAT_INTEGRATED
 	// Multiplayer: reserve room for the integrated chat panel
-	current_display_mode.width = width + CHAT_WIDTH;
-#else
-	current_display_mode.width = width;
+	if (Chat_Integrated::IsEnabled())
+		current_display_mode.width += CHAT_WIDTH;
 #endif
 	current_display_mode.height = height;
 	current_display_mode.bpp = 32;
@@ -707,26 +708,43 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_EVENT_TEXT_INPUT:
-#ifdef CHAT_INTEGRATED
+#if defined(CHAT_INTEGRATED) && !defined(__EMSCRIPTEN__)
 			if (Chat_Integrated::HasInstance() && Chat_Integrated::GetFocus())
 				Chat_Integrated::ProcessTextInput(evnt);
 #endif
 			return;
 
 		case SDL_EVENT_KEY_DOWN:
-#ifdef CHAT_INTEGRATED
-			if (evnt.key.key == SDLK_TAB && Chat_Integrated::HasInstance()) {
-				Chat_Integrated::SetFocus(!Chat_Integrated::GetFocus());
+#if defined(CHAT_INTEGRATED) && defined(__EMSCRIPTEN__)
+			// Browser: typing happens in the web chat input. Tab hands the keyboard
+			// to it; Esc/Tab there hand it back to the game.
+			if (Chat_Integrated::HasInstance() && evnt.key.key == SDLK_TAB) {
+				// The game won't see key releases while the web input has the
+				// keyboard, so release everything now to avoid stuck keys
+				ResetKeys();
+				Chat_Integrated::RequestInputFocus();
+				return;
 			}
-			if(evnt.key.key == SDLK_KP_ENTER && Chat_Integrated::HasInstance()) 
-			{
-				
+			ProcessKeyDownEvent(evnt);
+#elif defined(CHAT_INTEGRATED)
+			// Standalone: the integrated chat handles typing itself
+			if (Chat_Integrated::HasInstance()) {
+				// Tab toggles chat focus and is not passed on to the game
+				if (evnt.key.key == SDLK_TAB) {
+					Chat_Integrated::SetFocus(!Chat_Integrated::GetFocus());
+					return;
+				}
+				if (Chat_Integrated::GetFocus()) {
+					// Keys typed into the chat never reach the game; Escape leaves the chat
+					if (evnt.key.key == SDLK_ESCAPE) {
+						Chat_Integrated::SetFocus(false);
+					} else {
+						Chat_Integrated::ProcessKeyDown(evnt);
+					}
+					return;
+				}
 			}
-			if (Chat_Integrated::HasInstance() && Chat_Integrated::GetFocus()) {
-				Chat_Integrated::ProcessKeyDown(evnt);
-			} else {
-				ProcessKeyDownEvent(evnt);
-			}
+			ProcessKeyDownEvent(evnt);
 #else
 			ProcessKeyDownEvent(evnt);
 #endif

@@ -10,7 +10,6 @@
 #include "drawable_mgr.h"
 #include "font.h"
 #include "cache.h"
-#include "input.h"
 #include "utils.h"
 #include "player.h"
 #include "compiler.h"
@@ -34,6 +33,11 @@
 namespace {
 	using Chat_Integrated::CV_LOCAL;
 	using Chat_Integrated::CV_GLOBAL;
+
+	// Draw order: above every game layer (including transitions, so the chat
+	// stays visible during screen fades), below the message overlay.
+	constexpr Drawable::Z_t Z_CHAT_PANEL = Priority_Transition + 2;
+	constexpr Drawable::Z_t Z_CHAT = Priority_Transition + 3;
 
 	// Constants for chat input limits
 	const unsigned int MAXCHARSINPUT_MESSAGE = 512;
@@ -66,13 +70,16 @@ namespace {
 
 		BitmapRef typeText;
 		BitmapRef label;
+		std::string labelText;
 		BitmapRef caret;
 		unsigned int caretIndexTail = 0;
 		unsigned int caretIndexHead = 0;
 		std::vector<unsigned int> typeCharOffsets;
+		std::u32string measuredText;  // text typeCharOffsets was measured for
 		unsigned int scroll = 0;
 		std::u32string currentText;
 		bool hasFocus = false;
+		bool caretEnabled = true;  // browser: shown but not focused -> no caret
 		unsigned int caretBlinkTimer = 0;
 		bool caretVisible = true;
 
@@ -80,7 +87,7 @@ namespace {
 			return (label->GetRect().width > 1) ? labelMargin : 0;
 		}
 	public:
-		DrawableTypeBox(int x, int y, int w, int h) : Drawable(2106632960, Drawable::Flags::Global), BOUNDS(x, y, w, h) {
+		DrawableTypeBox(int x, int y, int w, int h) : Drawable(Z_CHAT, Drawable::Flags::Global), BOUNDS(x, y, w, h) {
 			DrawableMgr::Register(this);
 
 			std::string caretChar = "|";
@@ -101,7 +108,7 @@ namespace {
 
 			dst.Blit(BOUNDS.x + labelPad + typePaddingHorz - typeBleed, BOUNDS.y + typePaddingVert, *typeText, cutoffRect, Opacity::Opaque());
 
-			if (hasFocus && caretVisible) {
+			if (hasFocus && caretEnabled && caretVisible) {
 				dst.Blit(BOUNDS.x + labelPad + typePaddingHorz + typeCharOffsets[caretIndexHead] - scroll, BOUNDS.y + typePaddingVert, *caret, caret->GetRect(), Opacity::Opaque());
 			}
 
@@ -115,18 +122,22 @@ namespace {
 			dst.FillRect(selectedRect, Color(255, 255, 255, 100));
 		};
 
-		void refreshTheme() { }
-
 		void updateTypeText(std::u32string text) {
 			currentText = text;
-			typeCharOffsets.clear();
-			Rect accumulatedRect;
-			const unsigned int nChars = text.size();
-			for (int k = 0; k <= nChars; k++) {
-				std::u32string textSoFar = text.substr(0, k);
-				accumulatedRect = Text::GetSize(*Font::Default(), Utils::EncodeUTF(textSoFar));
-				typeCharOffsets.push_back(accumulatedRect.width);
+			// Caret offsets are the widths of every prefix of the text. Prefixes
+			// shared with the previously measured text keep their width, so
+			// typing at the end only measures the new characters.
+			size_t common = 0;
+			while (common < measuredText.size() && common < text.size() && measuredText[common] == text[common]) {
+				common++;
 			}
+			typeCharOffsets.resize(std::min(typeCharOffsets.size(), common + 1));
+			const size_t nChars = text.size();
+			for (size_t k = typeCharOffsets.size(); k <= nChars; k++) {
+				typeCharOffsets.push_back(Text::GetSize(*Font::Default(), Utils::EncodeUTF(text.substr(0, k))).width);
+			}
+			measuredText = text;
+			Rect accumulatedRect = Text::GetSize(*Font::Default(), Utils::EncodeUTF(text));
 
 			typeText = Bitmap::Create(accumulatedRect.width + 1, accumulatedRect.height + 1, true);
 			Text::Draw(*typeText, 0, 0, *Font::Default(), *Cache::SystemOrBlack(), 0, Utils::EncodeUTF(text));
@@ -147,10 +158,17 @@ namespace {
 		}
 
 		void setLabel(std::string l) {
+			labelText = l;
 			std::string prompt = (l != "") ? l + ":" : "";
 			auto lRect = Text::GetSize(*Font::Default(), prompt);
 			label = Bitmap::Create(lRect.width + 1, lRect.height + 1, true);
 			Text::Draw(*label, 0, 0, *Font::Default(), *Cache::SystemOrBlack(), 1, prompt);
+		}
+
+		// Text colors come from the system graphic: redraw once it is (re)loaded
+		void refreshTheme() {
+			setLabel(labelText);
+			updateTypeText(currentText);
 		}
 
 		Rect getFormBounds() {
@@ -164,20 +182,40 @@ namespace {
 				SetVisible(true);
 				caretBlinkTimer = 0;
 				caretVisible = true;
+#ifndef __EMSCRIPTEN__
+				// Standalone: the player itself receives the typed text
 				void* window = DisplayUi ? DisplayUi->GetNativeWindow() : nullptr;
 				if (window) {
 					SDL_StartTextInput(static_cast<SDL_Window*>(window));
 					SDL_Rect rect = {static_cast<int>(BOUNDS.x), static_cast<int>(BOUNDS.y), static_cast<int>(BOUNDS.width), static_cast<int>(BOUNDS.height)};
 					SDL_SetTextInputArea(static_cast<SDL_Window*>(window), &rect, 0);
 				}
+#endif
 			} else {
 
 				SetVisible(false);
+#ifndef __EMSCRIPTEN__
 				void* window = DisplayUi ? DisplayUi->GetNativeWindow() : nullptr;
 				if (window) {
 					SDL_StopTextInput(static_cast<SDL_Window*>(window));
 				}
+#endif
 			}
+		}
+
+		void setCaretEnabled(bool enabled) {
+			caretEnabled = enabled;
+		}
+
+		// Show a given text, selection and caret (anchor = selection start side, caret = moving side)
+		void setState(const std::u32string& text, unsigned int anchor, unsigned int caret) {
+			// Re-rendering measures every prefix of the text: only do it when it changed
+			if (text != currentText) {
+				currentText = text;
+				updateTypeText(currentText);
+			}
+			const unsigned int size = currentText.size();
+			seekCaret(std::min(anchor, size), std::min(caret, size));
 		}
 
 		void updateCaretBlink() {
@@ -189,6 +227,8 @@ namespace {
 			}
 		}
 
+#ifndef __EMSCRIPTEN__
+		// Standalone only: in the browser the web chat input does all text editing
 		void handleTextInput(const char* text) {
 			std::u32string utf32 = Utils::DecodeUTF32(text);
 			for (char32_t ch : utf32) {
@@ -322,6 +362,8 @@ namespace {
 			}
 		}
 
+#endif
+
 		std::u32string getText() const {
 			return currentText;
 		}
@@ -359,7 +401,7 @@ namespace {
 		BitmapRef connStatus;
 		BitmapRef roomStatus;
 	public:
-		DrawableOnlineStatus(int x, int y, int w, int h) : Drawable(2106632960, Drawable::Flags::Global), BOUNDS(x, y, w, h) {
+		DrawableOnlineStatus(int x, int y, int w, int h) : Drawable(Z_CHAT, Drawable::Flags::Global), BOUNDS(x, y, w, h) {
 			DrawableMgr::Register(this);
 			setConnectionStatus(false);
 			setRoomStatus(0);
@@ -370,8 +412,6 @@ namespace {
 			auto rRect = roomStatus->GetRect();
 			dst.Blit(BOUNDS.x + BOUNDS.width - paddingHorz - rRect.width, BOUNDS.y + paddingVert, *roomStatus, rRect, Opacity::Opaque());
 		};
-
-		void refreshTheme() { }
 
 		void setConnectionStatus(bool status) {
 			std::string connLabel = status ? "Connected" : "Disconnected";
@@ -551,9 +591,9 @@ namespace {
 			return (msg.messageData->visibility & v) > 0;
 		}
 	public:
-		DrawableChatLog(int x, int y, int w, int h) : Drawable(2106632960, Drawable::Flags::Global), BOUNDS(x, y, w, h), scrollBox(0, 0, scrollFrame + scrollBleed, 0, Drawable::Flags::Global) {
+		DrawableChatLog(int x, int y, int w, int h) : Drawable(Z_CHAT, Drawable::Flags::Global), BOUNDS(x, y, w, h), scrollBox(0, 0, scrollFrame + scrollBleed, 0, Drawable::Flags::Global) {
 			DrawableMgr::Register(this);
-			scrollBox.SetZ(2106632960);
+			scrollBox.SetZ(Z_CHAT);
 			scrollBox.SetVisible(true);
 			currentTheme = Cache::SystemOrBlack();
 		}
@@ -684,13 +724,13 @@ namespace {
 			}
 		}
 	public:
-		DrawableChat() : Drawable(2106632960, Drawable::Flags::Global),
+		DrawableChat() : Drawable(Z_CHAT, Drawable::Flags::Global),
 			backPanel(SCREEN_TARGET_WIDTH, -panelBleed, CHAT_WIDTH + panelBleed, SCREEN_TARGET_HEIGHT + panelBleed * 2, Drawable::Flags::Global),
 			dLog(SCREEN_TARGET_WIDTH + panelFrame, statusHeight, CHAT_WIDTH - panelFrame, SCREEN_TARGET_HEIGHT - statusHeight),
 			dType(SCREEN_TARGET_WIDTH + panelFrame, SCREEN_TARGET_HEIGHT - typeHeight, CHAT_WIDTH - panelFrame, typeHeight),
 			dStatus(SCREEN_TARGET_WIDTH + panelFrame, 0, CHAT_WIDTH - panelFrame - fullscreenIconMargin, statusHeight) {
 			DrawableMgr::Register(this);
-			backPanel.SetZ(2106632959);
+			backPanel.SetZ(Z_CHAT_PANEL);
 			dType.SetVisible(false);
 		}
 
@@ -716,7 +756,6 @@ namespace {
 			backPanel.SetWindowskin(Cache::SystemOrBlack());
 			dLog.refreshTheme();
 			dType.refreshTheme();
-			dStatus.refreshTheme();
 		}
 
 		void updateTypeText(std::u32string text, unsigned int caretSeekTail, unsigned int caretSeekHead) {
@@ -733,12 +772,13 @@ namespace {
 			updateTypePanel();
 		}
 
+		// Called once per key press (and key repeat)
 		void scrollUp() {
-			dLog.scroll(+4);
+			dLog.scroll(+12);
 		}
 
 		void scrollDown() {
-			dLog.scroll(-4);
+			dLog.scroll(-12);
 		}
 
 		void setFocus(bool focused) {
@@ -767,20 +807,127 @@ namespace {
 
 	bool chatFocused = false;
 
+#ifdef CHAT_INTEGRATED_DEFAULT
+	bool chatEnabled = true;
+#else
+	bool chatEnabled = false;
+#endif
+
 	std::unique_ptr<DrawableChat> chatBox;
 	std::vector<std::unique_ptr<ChatEntry>> chatLog;
 
+	// Entries are kept even before the chat box exists and shown once it is created
 	void addLogEntry(std::string a, std::string b, std::string c, Chat_Integrated::VisibilityType v) {
 		chatLog.push_back(std::make_unique<ChatEntry>(a, b, c, v));
-		chatBox->addLogEntry(chatLog.back().get());
+		if (chatBox) chatBox->addLogEntry(chatLog.back().get());
 		if (chatLog.size() > MAXMESSAGES) {
-			chatBox->removeLogEntry(chatLog.front().get());
+			if (chatBox) chatBox->removeLogEntry(chatLog.front().get());
 			chatLog.erase(chatLog.begin());
+		}
+	}
+
+	void clearLog() {
+		for (auto& entry : chatLog) {
+			if (chatBox) chatBox->removeLogEntry(entry.get());
+		}
+		chatLog.clear();
+	}
+
+	bool connected = false;
+
+	void setFocus(bool focused);
+
+#ifdef __EMSCRIPTEN__
+	////////////////
+	// Browser build: the web chat (frontend) owns input, submission, the
+	// username prompt and networking. The player only displays the state the
+	// frontend forwards (see integrated-chat.js).
+	////////////////
+
+	struct InputState {
+		bool visible = false;   // the web chat shows this input (e.g. its username form)
+		bool focused = false;   // the web input has the keyboard
+		std::string label;
+		std::u32string text;
+		unsigned int anchor = 0;
+		unsigned int caret = 0;
+	} inputState;
+
+	bool labelApplied = false;
+	std::string appliedLabel;
+
+	void applyInputState() {
+		if (!chatBox) return;
+		if (!labelApplied || appliedLabel != inputState.label) {
+			chatBox->showTypeLabel(inputState.label);
+			appliedLabel = inputState.label;
+			labelApplied = true;
+		}
+		chatBox->getTypeBox().setState(inputState.text, inputState.anchor, inputState.caret);
+		chatBox->getTypeBox().setCaretEnabled(inputState.focused);
+		const bool shown = inputState.visible || inputState.focused;
+		if (shown != chatFocused) {
+			setFocus(shown);
+		}
+	}
+#else
+	////////////////
+	// Standalone build: no browser, the integrated chat is self-contained.
+	// It handles typing, the username prompt and sends packets itself.
+	////////////////
+
+	// Guest username prompt, shown whenever no name is set
+	bool promptVisible = false;
+	bool promptLabelSet = false;
+	bool promptAsked = false;
+
+	// Same rules and messages as the web chat (frontend auth.js)
+	std::string validateUsername(const std::string& name) {
+		if (name.empty()) return "Please enter a username.";
+		bool ok = name.size() < max_nametag_byte_length;
+		for (char c : name) {
+			ok = ok && ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_');
+		}
+		return ok ? "" : "Username may only contain letters, numbers, dashes (-) and underscores (_).";
+	}
+
+	void chooseUsername(const std::string& name) {
+		// Like the web form, a name can only be submitted while connected
+		if (!connected) return;
+		std::string error = validateUsername(name);
+		if (!error.empty()) {
+			addLogEntry("", error, "", CV_LOCAL);
+			return;
+		}
+		// The server identifies players without an account by the nametag they send
+		setClientUsername(name);
+		ONametagPacket nametagPacket(name);
+		sendMessage((unsigned char*)&nametagPacket, sizeof(nametagPacket));
+		chatBox->getTypeBox().clearText();
+	}
+
+	void updateUsernamePrompt() {
+		const bool wanted = getClientUsername().empty();
+		if (wanted != promptVisible || !promptLabelSet) {
+			chatBox->showTypeLabel(wanted ? "Name" : "");
+			promptLabelSet = true;
+			promptVisible = wanted;
+			promptAsked = false;
+		}
+		// Open the chat to ask for a name once connected, like the web chat prompt
+		if (promptVisible && connected && !promptAsked) {
+			promptAsked = true;
+			setFocus(true);
 		}
 	}
 
 	void processAndSendMessage(std::u32string text) {
 		std::string utf8text = Utils::EncodeUTF(text);
+
+		if (promptVisible) {
+			chooseUsername(utf8text);
+			return;
+		}
 		if (utf8text.empty()) return;
 
 		// Send chat message
@@ -796,53 +943,41 @@ namespace {
 		}
 		chatBox->getTypeBox().clearText();
 	}
+#endif
 
 	void initialize() {
 		chatBox = std::make_unique<DrawableChat>();
+		// Show messages received before the chat box existed
+		for (auto& entry : chatLog) {
+			chatBox->addLogEntry(entry.get());
+		}
+#ifdef __EMSCRIPTEN__
+		applyInputState();
+#endif
 	}
 
 	void setFocus(bool focused) {
 		chatFocused = focused;
 		chatBox->setFocus(focused);
-		#ifdef __EMSCRIPTEN__
-		EM_ASM({
-			window.parent.EasyRPGMultiplayer.focusChatInput();
-		});
-		#endif
-	}
-
-	void inputsFocusUnfocus() {
-		if (Input::IsSystemTriggered(Input::InputButton::CHAT_FOCUS)) {
-			setFocus(true);
-		} else if (Input::IsSystemTriggered(Input::InputButton::CHAT_UNFOCUS)) {
-			setFocus(false);
-		}
-	}
-
-	void inputsLog() {
-		if (!chatFocused) return;
-		if (Input::IsSystemPressed(Input::InputButton::CHAT_UP)) {
-			chatBox->scrollUp();
-		}
-		if (Input::IsSystemPressed(Input::InputButton::CHAT_DOWN)) {
-			chatBox->scrollDown();
-		}
-		if (Input::IsSystemTriggered(Input::InputButton::CHAT_TOGGLE_GLOBAL)) {
-			chatBox->toggleVisibilityFlag(CV_GLOBAL);
-		}
 	}
 
 	void processInputs() {
-		inputsFocusUnfocus();
-		inputsLog();
-
 		if (chatFocused) {
 			chatBox->getTypeBox().updateCaretBlink();
 		}
 	}
 }
 
+bool Chat_Integrated::IsEnabled() {
+	return chatEnabled;
+}
+
+void Chat_Integrated::SetEnabled(bool enabled) {
+	chatEnabled = enabled;
+}
+
 void Chat_Integrated::refresh() {
+	if (!chatEnabled) return;
 	if (chatBox == nullptr) {
 		initialize();
 	} else {
@@ -852,11 +987,13 @@ void Chat_Integrated::refresh() {
 
 void Chat_Integrated::update() {
 	if (chatBox == nullptr) return;
+#ifndef __EMSCRIPTEN__
+	updateUsernamePrompt();
+#endif
 	processInputs();
 }
 
 void Chat_Integrated::gotMessage(std::string name, std::string trip, std::string msg, std::string src) {
-	if (chatBox == nullptr) return;
 	addLogEntry(
 		(src == "G" ? "G←" : "") + name,
 		":\n",
@@ -865,14 +1002,41 @@ void Chat_Integrated::gotMessage(std::string name, std::string trip, std::string
 	);
 }
 
-void Chat_Integrated::gotInfo(std::string msg) {
-	if (chatBox == nullptr) return;
-	auto leadingSpaces = msg.find_first_not_of(' ');
-	auto trim = msg.substr(leadingSpaces != std::string::npos ? leadingSpaces : 0);
-	addLogEntry("", trim, "", CV_LOCAL);
+void Chat_Integrated::showInfo(std::string msg) {
+	if (msg.empty()) return;
+	addLogEntry("", msg, "", CV_LOCAL);
 }
 
+void Chat_Integrated::clearMessages() {
+	clearLog();
+}
+
+#ifdef __EMSCRIPTEN__
+void Chat_Integrated::addMessage(std::string author, std::string message, bool isGlobal) {
+	gotMessage(author, "", message, isGlobal ? "G" : "L");
+}
+
+void Chat_Integrated::setInputState(bool visible, bool focused, std::string label, std::string text, int anchor, int caret) {
+	inputState.visible = visible;
+	inputState.focused = focused;
+	inputState.label = label;
+	inputState.text = Utils::DecodeUTF32(text);
+	inputState.anchor = std::max(anchor, 0);
+	inputState.caret = std::max(caret, 0);
+	applyInputState();
+}
+
+void Chat_Integrated::RequestInputFocus() {
+	// The web chat input takes over the keyboard; its state comes back via setInputState
+	EM_ASM({
+		const api = window.parent.EasyRPGMultiplayer;
+		if (api && api.focusChatInput) api.focusChatInput();
+	});
+}
+#endif
+
 void Chat_Integrated::setStatusConnection(bool status) {
+	connected = status;
 	if (chatBox == nullptr) return;
 	chatBox->setStatusConnection(status);
 }
@@ -899,6 +1063,7 @@ void Chat_Integrated::SetFocus(bool focused) {
 	setFocus(focused);
 }
 
+#ifndef __EMSCRIPTEN__
 void Chat_Integrated::ProcessTextInput(SDL_Event& evnt) {
 	if (chatBox == nullptr) return;
 	chatBox->getTypeBox().handleTextInput(evnt.text.text);
@@ -907,10 +1072,25 @@ void Chat_Integrated::ProcessTextInput(SDL_Event& evnt) {
 void Chat_Integrated::ProcessKeyDown(SDL_Event& evnt) {
 	if (chatBox == nullptr) return;
 	bool shift = (evnt.key.mod & SDL_KMOD_SHIFT) != 0;
-	if((evnt.key.key == SDLK_RETURN || evnt.key.key == SDLK_KP_ENTER) && !shift) 
+	if((evnt.key.key == SDLK_RETURN || evnt.key.key == SDLK_KP_ENTER) && !shift)
 	{
 		processAndSendMessage(chatBox->getTypeBox().getText());
 		return;
 	}
+	// While typing, keys only reach the chat, so log controls are handled here
+	switch (evnt.key.key) {
+		case SDLK_UP:
+			chatBox->scrollUp();
+			return;
+		case SDLK_DOWN:
+			chatBox->scrollDown();
+			return;
+		case SDLK_F8:
+			chatBox->toggleVisibilityFlag(CV_GLOBAL);
+			return;
+		default:
+			break;
+	}
 	chatBox->getTypeBox().handleKeyDown(evnt.key.key, evnt.key.mod);
 }
+#endif

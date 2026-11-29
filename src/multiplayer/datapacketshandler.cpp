@@ -21,7 +21,9 @@
 #ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
 #endif
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
 
 void HandleDataPacket(unsigned char* packetData, int byteLength) 
 {
@@ -196,9 +198,8 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			dataOwnerCharacter->CreateMessageBubble(std::string(msg.message));
 		}
 		#ifdef __EMSCRIPTEN__
-		#ifdef CHAT_INTEGRATED
-		Chat_Integrated::gotMessage(author, "", std::string(msg.message), isGlobal ? "G" : "L");
-		#else
+		// Browser: the web chat is the single source of chat state. In integrated
+		// mode it mirrors what it displays into the in-game chat.
 		EM_ASM({
 			window.parent.EasyRPGMultiplayer.receiveMessage({
 				author: UTF8ToString($0),
@@ -207,7 +208,12 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 				mapId: $3
 			});
 		}, author.c_str(), msg.message, isGlobal, msg.mapId);
-		#endif
+		#elif defined(CHAT_INTEGRATED)
+		// Standalone: no web chat, the integrated chat displays messages itself
+		if(Chat_Integrated::IsEnabled())
+		{
+			Chat_Integrated::gotMessage(author, "", std::string(msg.message), isGlobal ? "G" : "L");
+		}
 		#endif
 	}
 	break;

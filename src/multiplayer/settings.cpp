@@ -1,5 +1,7 @@
 #include "settings.h"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#endif
 
 namespace Settings
 {
@@ -10,7 +12,7 @@ namespace Settings
 	bool eventSync = false;
 	bool npcSpriteSync = true;
 	bool npcActivitySync = false;
-	bool drawOwnNametag = true;
+	bool drawOwnNametag = false;
 	bool drawOtherNametags = true;
 	bool nametagSystemSync = true;
 	bool chatBubbles = true;
@@ -18,17 +20,29 @@ namespace Settings
 	int chatBubbleFramesBeforeFade = 60;
 	int chatBubbleFloatSpeed = 4;
 
+	// Settings are stored in the browser's localStorage. Standalone builds have
+	// no browser storage and keep the defaults for the session.
 	void LoadSetting(const std::string& name, int* ptr) {
+#ifdef __EMSCRIPTEN__
 		*ptr = EM_ASM_INT({
 			let settingName = "MultiplayerSettings[" + UTF8ToString($0) + "]";
 			return (window.localStorage.hasOwnProperty(settingName)) ? window.localStorage[settingName] : $1;
 		}, name.c_str(), *ptr);
+#else
+		(void)name;
+		(void)ptr;
+#endif
 	}
 
 	void SaveSetting(const std::string& name, int value) {
+#ifdef __EMSCRIPTEN__
 		EM_ASM({
 			window.localStorage["MultiplayerSettings[" + UTF8ToString($0) + "]"] = $1;
 		}, name.c_str(), value);
+#else
+		(void)name;
+		(void)value;
+#endif
 	}
 
 	void LoadAll() {

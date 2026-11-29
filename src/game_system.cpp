@@ -233,6 +233,10 @@ std::string_view Game_System::GetSystemName() {
 void Game_System::OnChangeSystemGraphicReady(FileRequestResult* result) {
 	Cache::SetSystemName(result->file);
 	bg_color = Cache::SystemOrBlack()->GetBackgroundColor();
+	#ifdef CHAT_INTEGRATED
+	// Redraw the chat with the theme colors now that the graphic is loaded
+	Chat_Integrated::refresh();
+	#endif
 
 	Scene_Map* scene = (Scene_Map*)Scene::Find(Scene::Map).get();
 	if (!scene || !scene->spriteset)

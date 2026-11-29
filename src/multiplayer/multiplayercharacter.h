@@ -12,6 +12,7 @@
 #include <memory>
 #include <cstdint>
 #include "textbubble.h"
+#include "nametags.h"
 
 class MultiplayerCharacter : public Game_PlayerBase
 {
@@ -31,6 +32,8 @@ private:
 public:
 	std::unique_ptr<Sprite_Character> sprite;
 	std::unique_ptr<Sprite> nametag_sprite;
+	Nametags::Fade nametag_fade;
+	Nametags::Fade sprite_fade;
 
 	MultiplayerCharacter(uint64_t id);
 	~MultiplayerCharacter() override;
