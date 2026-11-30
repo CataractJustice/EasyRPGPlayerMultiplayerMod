@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <string>
 #include "connection.h"
 #include "packets/nametagpacket.h"
@@ -42,8 +43,22 @@ int getMapPlayerCount()
 void setUserNametagById(const std::string& userId64, const std::string& username) 
 {
 	Output::Debug("Username loaded");
-	uint64_t userId = std::stoull(userId64);
-	MultiplayerCharacter::characters[userId]->SetNametag(username);
+	char* end = nullptr;
+	const uint64_t userId = std::strtoull(userId64.c_str(), &end, 10);
+	if (userId64.empty() || end == userId64.c_str() || *end != '\0')
+	{
+		return;
+	}
+	// The name arrives after a web request: by then the player may have left the room
+	// or the room may have changed. Look the player up without adding anything:
+	// `characters[userId]` would add an empty entry for them and the game would
+	// crash using it in the next frame.
+	auto character = MultiplayerCharacter::GetPlayer(userId);
+	if (!character)
+	{
+		return;
+	}
+	character->SetNametag(username);
 }
 
 std::string getSystemGraphicName() 
