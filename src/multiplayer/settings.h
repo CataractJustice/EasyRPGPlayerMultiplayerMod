@@ -23,6 +23,8 @@ namespace Settings
 	extern int chatBubbleFadeFrames;
 	extern int chatBubbleFramesBeforeFade;
 	extern int chatBubbleFloatSpeed;
+	extern int maxChatBubbleLength;
+	extern int maxChatBubbleWidthBeforeWrapping;
 
 	enum class SettingType { Switch, Range, Action };
 

@@ -19,6 +19,8 @@ namespace Settings
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
 	int chatBubbleFloatSpeed = 4;
+	int maxChatBubbleLength = 256;
+	int maxChatBubbleWidthBeforeWrapping = 32;
 
 	// Settings are stored in the browser's localStorage. Standalone builds have
 	// no browser storage and keep the defaults for the session.
@@ -72,6 +74,8 @@ namespace Settings
 			{ "Chat bubble show frames", "How long chat bubble should stay before fading away", SettingType::Range, nullptr, &chatBubbleFramesBeforeFade, 20, 240, 20 },
 			{ "Chat bubble fade frames", "How long does it take chat bubble to fade", SettingType::Range, nullptr, &chatBubbleFadeFrames, 0, 240, 20 },
 			{ "Chat bubble float speed", "How fast should chat bubble float up", SettingType::Range, nullptr, &chatBubbleFloatSpeed, 0, 16, 1 },
+			{ "Chat bubble max length", "Max characters per chat bubble before truncating", SettingType::Range, nullptr, &maxChatBubbleLength, 16, 512, 8 },
+			{ "Chat bubble max line length", "Max characters per chat bubble line before wrapping ", SettingType::Range, nullptr, &maxChatBubbleWidthBeforeWrapping, 16, 256, 8 },
 		};
 		return items;
 	}

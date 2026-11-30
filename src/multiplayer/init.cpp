@@ -1,4 +1,5 @@
 #include "init.h"
+#include <cstring>
 #include "connection.h"
 #include "output.h"
 #include "packets/mappacket.h"
@@ -24,6 +25,13 @@ std::string getGameName()
 	);
 
 	return result ? result : "";
+}
+bool isIntegratedChatEnabled()
+{
+	const char* result = emscripten_run_script_string(
+		"new URLSearchParams(window.location.search).has('integrated-chat') ? '1' : '0'"
+	);
+	return result && std::strcmp(result, "1") == 0;
 }
 std::string getServerURL() 
 {
@@ -142,6 +150,11 @@ void MultiplayerStart()
 {
 	Output::Debug("Multiplayer start");
 	Settings::LoadAll();
+#ifdef __EMSCRIPTEN__
+#ifdef CHAT_INTEGRATED
+	Chat_Integrated::SetEnabled(isIntegratedChatEnabled());
+#endif
+#endif
 	Credentials creds = getCredentials();
 	Connect(getServerURL(), getGameName(), creds);
 	Output::Debug("Multiplayer started");
