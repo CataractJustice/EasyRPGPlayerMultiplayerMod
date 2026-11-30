@@ -12,6 +12,7 @@
 #include "multiplayercharacter.h"
 #include "settings.h"
 #include "utils.h"
+#include <algorithm>
 #include <vector>
 
 const int textBubbleOffset = 42;
@@ -131,9 +132,10 @@ void TextBubble::Update()
 	{
 		int framesFading = frame - Settings::chatBubbleFramesBeforeFade;
 		sprite.SetY(originalY - framesFading * Settings::chatBubbleFloatSpeed / 8);
-		if(Settings::chatBubbleFadeFrames)
+		if(Settings::chatBubbleFadeFrames > 0)
 		{
-			sprite.SetOpacity(255 - framesFading * (255 / Settings::chatBubbleFadeFrames));
+			// Kept inside 0-255, the last frames of a fade can round past it
+			sprite.SetOpacity(std::clamp(255 - framesFading * 255 / Settings::chatBubbleFadeFrames, 0, 255));
 		}
 		else
 		{
@@ -156,5 +158,8 @@ void TextBubble::FadeNow()
 {
 	originalY = sprite.GetY();
 	this->frame = frame < Settings::chatBubbleFramesBeforeFade ? Settings::chatBubbleFramesBeforeFade : frame;
-	this->frame += 4 * 8 / Settings::chatBubbleFloatSpeed;
+	// A float speed of 0 means the bubble doesn't float: nothing to skip ahead
+	if (Settings::chatBubbleFloatSpeed > 0) {
+		this->frame += 4 * 8 / Settings::chatBubbleFloatSpeed;
+	}
 }

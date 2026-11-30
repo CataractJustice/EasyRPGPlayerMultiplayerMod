@@ -1,4 +1,5 @@
 #include "settings.h"
+#include <algorithm>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -24,22 +25,47 @@ namespace Settings
 
 	// Settings are stored in the browser's localStorage. Standalone builds have
 	// no browser storage and keep the defaults for the session.
-	void LoadSetting(const std::string& name, int* ptr) {
+
+	// Reads a stored value as a number. Returns `fallback` when nothing usable
+	// is stored (missing, not a number, storage unavailable).
+	static int ReadStoredValue(const std::string& name, int fallback) {
 #ifdef __EMSCRIPTEN__
-		*ptr = EM_ASM_INT({
-			let settingName = "MultiplayerSettings[" + UTF8ToString($0) + "]";
-			return (window.localStorage.hasOwnProperty(settingName)) ? window.localStorage[settingName] : $1;
-		}, name.c_str(), *ptr);
+		return EM_ASM_INT({
+			try {
+				const stored = window.localStorage.getItem("MultiplayerSettings[" + UTF8ToString($0) + "]");
+				if (stored === null) return $1;
+				if (stored === "true") return 1;
+				if (stored === "false") return 0;
+				const value = parseInt(stored, 10);
+				return Number.isFinite(value) ? value : $1;
+			} catch (e) {
+				return $1;
+			}
+		}, name.c_str(), fallback);
 #else
 		(void)name;
-		(void)ptr;
+		return fallback;
 #endif
+	}
+
+	// Each type has its own overload: writing an int through a bool pointer
+	// overwrote the three bytes after every bool setting.
+	void LoadSetting(const std::string& name, bool* ptr) {
+		*ptr = ReadStoredValue(name, *ptr ? 1 : 0) != 0;
+	}
+
+	// The stored value is clamped to [min, max], so old or hand edited values
+	// can't put the setting out of range (e.g. a bubble fade time of 0 or garbage).
+	void LoadSetting(const std::string& name, int* ptr, int min, int max) {
+		*ptr = std::clamp(ReadStoredValue(name, *ptr), min, max);
 	}
 
 	void SaveSetting(const std::string& name, int value) {
 #ifdef __EMSCRIPTEN__
 		EM_ASM({
-			window.localStorage["MultiplayerSettings[" + UTF8ToString($0) + "]"] = $1;
+			try {
+				window.localStorage.setItem("MultiplayerSettings[" + UTF8ToString($0) + "]", String($1));
+			} catch (e) {}
 		}, name.c_str(), value);
 #else
 		(void)name;
@@ -50,9 +76,9 @@ namespace Settings
 	void LoadAll() {
 		for (const SettingItem& item : GetItems()) {
 			if (item.type == SettingType::Switch && item.boolTarget) {
-				LoadSetting(item.name, (int*)item.boolTarget);
+				LoadSetting(item.name, item.boolTarget);
 			} else if (item.type == SettingType::Range && item.intTarget) {
-				LoadSetting(item.name, item.intTarget);
+				LoadSetting(item.name, item.intTarget, item.min, item.max);
 			}
 		}
 	}
