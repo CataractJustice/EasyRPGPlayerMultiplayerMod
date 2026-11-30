@@ -88,9 +88,7 @@
 
 //Multiplayer
 #include "multiplayer/init.h"
-#ifdef CHAT_INTEGRATED
 #include "multiplayer/chat_integrated.h"
-#endif
 
 #if defined(__ANDROID__) && !defined(USE_LIBRETRO)
 #include "platform/android/android.h"
@@ -688,11 +686,7 @@ Game_Config Player::ParseCommandLine() {
 		}
 		// Multiplayer: must be parsed before the UI is created, it changes the screen width
 		if (cp.ParseNext(arg, 0, {"--integrated-chat", "--no-integrated-chat"})) {
-#ifdef CHAT_INTEGRATED
 			Chat_Integrated::SetEnabled(arg.ArgIsOn());
-#else
-			Output::Debug("Integrated chat is not available on this platform");
-#endif
 			continue;
 		}
 		if (cp.ParseNext(arg, 1, "--language")) {

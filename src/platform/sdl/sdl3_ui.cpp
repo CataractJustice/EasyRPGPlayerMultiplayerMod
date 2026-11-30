@@ -234,10 +234,8 @@ Sdl3Ui::~Sdl3Ui() {
 }
 
 bool Sdl3Ui::vChangeDisplaySurfaceResolution(int new_width, int new_height) {
-#ifdef CHAT_INTEGRATED
 	if (Chat_Integrated::IsEnabled())
 		new_width += CHAT_WIDTH;
-#endif
 	SDL_Texture* new_sdl_texture_game = SDL_CreateTexture(sdl_renderer,
 		texture_format,
 		SDL_TEXTUREACCESS_STREAMING,
@@ -283,11 +281,9 @@ void Sdl3Ui::RequestVideoMode(int width, int height, int zoom, bool fullscreen, 
 	// SDL2 documentation says that resolution dependent code should not be used
 	// anymore. The library takes care of it now.
 	current_display_mode.width = width;
-#ifdef CHAT_INTEGRATED
 	// Multiplayer: reserve room for the integrated chat panel
 	if (Chat_Integrated::IsEnabled())
 		current_display_mode.width += CHAT_WIDTH;
-#endif
 	current_display_mode.height = height;
 	current_display_mode.bpp = 32;
 	current_display_mode.zoom = zoom;
@@ -708,14 +704,14 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_EVENT_TEXT_INPUT:
-#if defined(CHAT_INTEGRATED) && !defined(__EMSCRIPTEN__)
+#ifndef __EMSCRIPTEN__
 			if (Chat_Integrated::HasInstance() && Chat_Integrated::GetFocus())
 				Chat_Integrated::ProcessTextInput(evnt);
 #endif
 			return;
 
 		case SDL_EVENT_KEY_DOWN:
-#if defined(CHAT_INTEGRATED) && defined(__EMSCRIPTEN__)
+#ifdef __EMSCRIPTEN__
 			// Browser: typing happens in the web chat input. Tab hands the keyboard
 			// to it; Esc/Tab there hand it back to the game.
 			if (Chat_Integrated::HasInstance() && evnt.key.key == SDLK_TAB) {
@@ -726,7 +722,7 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 				return;
 			}
 			ProcessKeyDownEvent(evnt);
-#elif defined(CHAT_INTEGRATED)
+#else
 			// Standalone: the integrated chat handles typing itself
 			if (Chat_Integrated::HasInstance()) {
 				// Tab toggles chat focus and is not passed on to the game
@@ -745,8 +741,6 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 				}
 			}
 			ProcessKeyDownEvent(evnt);
-#else
-			ProcessKeyDownEvent(evnt);
 #endif
 			return;
 
@@ -759,7 +753,6 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_EVENT_MOUSE_WHEEL:
-#ifdef CHAT_INTEGRATED
 			// Over the chat panel the wheel scrolls the chat log instead of reaching the game
 			if (Chat_Integrated::HasInstance() && viewport.w > 0 && evnt.wheel.which != SDL_TOUCH_MOUSEID) {
 				// Pointer position on the main surface, like in ProcessMouseMotionEvent
@@ -778,7 +771,6 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 					return;
 				}
 			}
-#endif
 			ProcessMouseWheelEvent(evnt);
 			return;
 

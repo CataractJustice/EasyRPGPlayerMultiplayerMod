@@ -20,9 +20,7 @@
 #include "game_screen.h"
 #include "nametags.h"
 #include "output.h"
-#ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
-#endif
 
 std::string clientUsername = "";
 int currentMapId = -1;
@@ -193,10 +191,8 @@ namespace Settings {
 	}
 
 	bool ToggleGlobalChatVisibility(Input::InputButton action) {
-		#ifdef CHAT_INTEGRATED
 		Chat_Integrated::refresh();
 		Chat_Integrated::toggleGlobalChat();
-		#endif
 		return true;
 	}
 

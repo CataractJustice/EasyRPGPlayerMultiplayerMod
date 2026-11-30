@@ -11,9 +11,7 @@
 #include "main_data.h"
 #include "game_system.h"
 #include "nametagscache.h"
-#ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
-#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
 void sendName(const std::string& username) {
@@ -81,7 +79,6 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("unsetOwnSprite", &restoreRealSprite);
 	emscripten::function("getMapPlayerCount", &getMapPlayerCount);
 	emscripten::function("setUserNametagById", &setUserNametagById);
-#ifdef CHAT_INTEGRATED
 	// Integrated chat display, fed by the web chat (frontend integrated-chat.js)
 	emscripten::function("addChatMessage", &Chat_Integrated::addMessage);
 	emscripten::function("setChatInputState", &Chat_Integrated::setInputState);
@@ -92,6 +89,5 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
 	emscripten::function("showConnectionMessageInChat", &showConnectionMessageInChat);
-#endif
 }
 #endif

@@ -264,7 +264,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 				mapId: $3
 			});
 		}, author.c_str(), msg.message, isGlobal, msg.mapId);
-		#elif defined(CHAT_INTEGRATED)
+		#else
 		// Standalone: no web chat, the integrated chat displays messages itself
 		if(Chat_Integrated::IsEnabled())
 		{

@@ -41,9 +41,7 @@
 #include "multiplayer/connection.h"
 #include "multiplayer/packets/systempacket.h"
 #include "multiplayer/multiplayerstate.h"
-#ifdef CHAT_INTEGRATED
 #include "multiplayer/chat_integrated.h"
-#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -236,10 +234,8 @@ std::string_view Game_System::GetSystemName() {
 void Game_System::OnChangeSystemGraphicReady(FileRequestResult* result) {
 	Cache::SetSystemName(result->file);
 	bg_color = Cache::SystemOrBlack()->GetBackgroundColor();
-	#ifdef CHAT_INTEGRATED
 	// Redraw the chat with the theme colors now that the graphic is loaded
 	Chat_Integrated::refresh();
-	#endif
 
 	Scene_Map* scene = (Scene_Map*)Scene::Find(Scene::Map).get();
 	if (!scene || !scene->spriteset)
@@ -261,9 +257,7 @@ void Game_System::ReloadSystemGraphic() {
 		window.parent.EasyRPGMultiplayer.setSystemTheme(UTF8ToString($0));
 	}, GetSystemName().data());
 	#endif
-	#ifdef CHAT_INTEGRATED
 	Chat_Integrated::refresh();
-	#endif
 }
 
 void Game_System::SetSystemGraphic(const std::string& new_system_name,

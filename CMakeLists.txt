@@ -542,11 +542,6 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/nametagscache.cpp
 )
 
-# The integrated chat is compiled into every SDL3 build (see the SDL3 platform
-# block below) and switched on at runtime with --integrated-chat
-# (?integrated-chat in the browser). This option only makes it on by default.
-option(CHAT_INTEGRATED "Enable integrated in-game chat by default" OFF)
-
 # Multiplayer mod
 # IXWebsocket for standalone connection
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
@@ -647,10 +642,6 @@ if(PLAYER_TARGET_PLATFORM STREQUAL "SDL3")
 	target_sources(${PROJECT_NAME} PRIVATE
 		src/multiplayer/chat_integrated.h
 		src/multiplayer/chat_integrated.cpp)
-	target_compile_definitions(${PROJECT_NAME} PRIVATE CHAT_INTEGRATED=1)
-	if(CHAT_INTEGRATED)
-		target_compile_definitions(${PROJECT_NAME} PRIVATE CHAT_INTEGRATED_DEFAULT=1)
-	endif()
 
 	player_find_package(NAME SDL3
 		VERSION 3.4.0
