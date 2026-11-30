@@ -1062,7 +1062,14 @@ void Chat_Integrated::clearMessages() {
 
 #ifdef __EMSCRIPTEN__
 void Chat_Integrated::addMessage(std::string author, std::string message, bool isGlobal) {
-	gotMessage(author, "", message, isGlobal ? "G" : "L");
+	if(author == "[info]") 
+	{
+		showInfo(message);
+	}
+	else 
+	{
+		gotMessage(author, "", message, isGlobal ? "G" : "L");
+	}
 }
 
 void Chat_Integrated::setInputState(bool visible, bool focused, std::string label, std::string text, int anchor, int caret) {

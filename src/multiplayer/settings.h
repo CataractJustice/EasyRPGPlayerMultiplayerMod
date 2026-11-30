@@ -25,6 +25,7 @@ namespace Settings
 	extern int chatBubbleFloatSpeed;
 	extern int maxChatBubbleLength;
 	extern int maxChatBubbleWidthBeforeWrapping;
+	extern bool joinMessages;
 
 	enum class SettingType { Switch, Range, Action };
 

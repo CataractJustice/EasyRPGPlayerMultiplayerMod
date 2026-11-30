@@ -205,6 +205,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	break;
 
 	case DataPacketSlot::connectionnotification:
+	if(Settings::joinMessages == false) return;
 	{
 		if(sizeof(IConnectionNotificationPacket) != byteLength) 
 		{
@@ -213,7 +214,11 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		std::string cachedName;
 		if(findStoredUserNametag(packetHeader.ownerId, cachedName)) 
 		{
+			#ifdef __EMSCRIPTEN__
+
+			#else
 			Chat_Integrated::showInfo(cachedName + " joined.");
+			#endif
 		}
 		else 
 		{
@@ -229,7 +234,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 						//cache the nametag
 						window.easyrpgPlayer.setUserNametagById(String(user.id), user.username);
 						//send notification
-						window.easyrpgPlayer.showConnectionMessageInChat(user.username);
+						window.parent.EasyRPGMultiplayer.showSystemMessage(`${user.username} joined.`);
 					} catch(error) 
 					{
 						console.error("Failed to load username:", error);

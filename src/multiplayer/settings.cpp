@@ -17,6 +17,7 @@ namespace Settings
 	bool drawOtherNametags = true;
 	bool nametagSystemSync = true;
 	bool chatBubbles = true;
+	bool joinMessages = true;
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
 	int chatBubbleFloatSpeed = 4;
@@ -101,7 +102,8 @@ namespace Settings
 			{ "Chat bubble fade frames", "How long does it take chat bubble to fade", SettingType::Range, nullptr, &chatBubbleFadeFrames, 0, 240, 20 },
 			{ "Chat bubble float speed", "How fast should chat bubble float up", SettingType::Range, nullptr, &chatBubbleFloatSpeed, 0, 16, 1 },
 			{ "Chat bubble max length", "Max characters per chat bubble before truncating", SettingType::Range, nullptr, &maxChatBubbleLength, 16, 512, 8 },
-			{ "Chat bubble max line length", "Max characters per chat bubble line before wrapping ", SettingType::Range, nullptr, &maxChatBubbleWidthBeforeWrapping, 16, 256, 8 },
+			{ "Chat bubble max line length", "Max characters per chat bubble line before wrapping", SettingType::Range, nullptr, &maxChatBubbleWidthBeforeWrapping, 16, 256, 8 },
+			{ "Join messages", "Show info messages about players connecting to the game", SettingType::Switch, &joinMessages}
 		};
 		return items;
 	}
