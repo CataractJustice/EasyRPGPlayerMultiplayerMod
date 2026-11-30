@@ -759,6 +759,26 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_EVENT_MOUSE_WHEEL:
+#ifdef CHAT_INTEGRATED
+			// Over the chat panel the wheel scrolls the chat log instead of reaching the game
+			if (Chat_Integrated::HasInstance() && viewport.w > 0 && evnt.wheel.which != SDL_TOUCH_MOUSEID) {
+				// Pointer position on the main surface, like in ProcessMouseMotionEvent
+				SDL_Event pos = evnt;
+				float x;
+				if (SDL_ConvertEventToRenderCoordinates(sdl_renderer, &pos)) {
+					x = pos.wheel.mouse_x;
+				} else {
+					x = pos.wheel.mouse_x - viewport.x;
+				}
+				float notches = evnt.wheel.y;
+				if (evnt.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) {
+					notches = -notches;
+				}
+				if (Chat_Integrated::ProcessMouseWheel(int(x * main_surface->width() / viewport.w), notches)) {
+					return;
+				}
+			}
+#endif
 			ProcessMouseWheelEvent(evnt);
 			return;
 

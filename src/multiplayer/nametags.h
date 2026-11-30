@@ -32,6 +32,7 @@ namespace Nametags
 	 * pop. A character that moves more than one tile in a single frame
 	 * (appearing, teleporting, receiving its first position) restarts the
 	 * fade-in at the new place, so it never visibly jumps across the screen.
+	 * Walking over the edge of a looping map is not a teleport and keeps it shown.
 	 */
 	class Fade {
 	public:

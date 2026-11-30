@@ -9,6 +9,7 @@
 #include "scene_map.h"
 #include "game_system.h"
 #include "game_screen.h"
+#include "game_map.h"
 #include "cache.h"
 #include "transition.h"
 namespace Nametags 
@@ -54,9 +55,24 @@ namespace Nametags
 }
 namespace Nametags
 {
+	// Tiles between two positions on one axis. On a looping map, walking over
+	// the edge jumps from the last tile to the first: count the short way
+	// around so that isn't mistaken for a teleport.
+	static int TileDistance(int a, int b, bool loops, int map_size)
+	{
+		int distance = std::abs(a - b);
+		if (loops && map_size > 0) {
+			distance %= map_size;
+			distance = std::min(distance, map_size - distance);
+		}
+		return distance;
+	}
+
 	int Fade::Update(bool visible, int tile_x, int tile_y)
 	{
-		if (has_position && (std::abs(tile_x - last_x) > 1 || std::abs(tile_y - last_y) > 1)) {
+		const int dx = TileDistance(tile_x, last_x, Game_Map::LoopHorizontal(), Game_Map::GetTilesX());
+		const int dy = TileDistance(tile_y, last_y, Game_Map::LoopVertical(), Game_Map::GetTilesY());
+		if (has_position && (dx > 1 || dy > 1)) {
 			// Teleported or just placed: don't let the nametag jump, fade it in again here
 			alpha = 0;
 		}

@@ -72,7 +72,14 @@ void TextBubble::Update()
 	{
 		int framesFading = frame - Settings::chatBubbleFramesBeforeFade;
 		sprite.SetY(originalY - framesFading * Settings::chatBubbleFloatSpeed / 8);
-		sprite.SetOpacity(255 - framesFading * (255 / Settings::chatBubbleFadeFrames));
+		if(Settings::chatBubbleFadeFrames)
+		{
+			sprite.SetOpacity(255 - framesFading * (255 / Settings::chatBubbleFadeFrames));
+		}
+		else
+		{
+			sprite.SetOpacity(0);
+		}
 	}
 	else 
 	{
