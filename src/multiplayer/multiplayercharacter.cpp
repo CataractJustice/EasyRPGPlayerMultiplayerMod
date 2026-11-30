@@ -14,6 +14,7 @@
 #include <cmath>
 #include "settings.h"
 #include "multiplayerstate.h"
+#include "nametagscache.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -249,6 +250,7 @@ void MultiplayerCharacter::SetSystem(const std::string& newsystem)
 
 void MultiplayerCharacter::SetNametag(const std::string& newnametag) 
 {
+	storeUserNametag(this->id, newnametag);
 	if (this->nametag != newnametag) {
 		this->nametag = newnametag;
 		Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);

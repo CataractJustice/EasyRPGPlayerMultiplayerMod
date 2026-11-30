@@ -16,8 +16,10 @@
 #include "packets/systempacket.h"
 #include "packets/actorinfopacket.h"
 #include "packets/nametagpacket.h"
+#include "packets/connectionnotification.h"
 #include "settings.h"
 #include "multiplayerstate.h"
+#include "nametagscache.h"
 #ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
 #endif
@@ -170,25 +172,42 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	case DataPacketSlot::nametag: 
 	if(dataOwnerCharacter.get()) 
 	{
-		if(sizeof(INametagPacket) != byteLength)
-			return;
-		INametagPacket nametag;
-		memcpy(&nametag, packetData, sizeof(INametagPacket));
-		nametag.nametag[max_nametag_byte_length - 1] = 0;
-		size_t len = strnlen(nametag.nametag, max_nametag_byte_length);
-		for(size_t i = 0; i < len; i++) 
+		std::string cachedName;
+		if(findStoredUserNametag(packetHeader.ownerId, cachedName)) 
 		{
-			char c = nametag.nametag[i];
-			if(c == 0) break;
-			if(
-				(c < 'a' || c > 'z') &&
-				(c < 'A' || c > 'Z') &&
-				(c < '0' || c > '9') &&
-				c != '_' &&
-				c != '-'
-			) nametag.nametag[i] = '-';
+			dataOwnerCharacter->SetNametag(cachedName);
 		}
-		dataOwnerCharacter->SetNametag(std::string(nametag.nametag, len));
+		else 
+		{
+			if(sizeof(INametagPacket) != byteLength)
+				return;
+			INametagPacket nametag;
+			memcpy(&nametag, packetData, sizeof(INametagPacket));
+			nametag.nametag[max_nametag_byte_length - 1] = 0;
+			size_t len = strnlen(nametag.nametag, max_nametag_byte_length);
+			for(size_t i = 0; i < len; i++) 
+			{
+				char c = nametag.nametag[i];
+				if(c == 0) break;
+				if(
+					(c < 'a' || c > 'z') &&
+					(c < 'A' || c > 'Z') &&
+					(c < '0' || c > '9') &&
+					c != '_' &&
+					c != '-'
+				) nametag.nametag[i] = '-';
+			}
+			dataOwnerCharacter->SetNametag(std::string(nametag.nametag, len));
+		}
+	}
+	break;
+
+	case DataPacketSlot::connectionnotification:
+	{
+		if(sizeof(IConnectionNotificationPacket) != byteLength) 
+		{
+			return;
+		}
 	}
 	break;
 

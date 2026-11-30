@@ -62,6 +62,7 @@ struct DataPacketSlot
 		transparency,//?
 		active,//-
 		battlestart,//-
+		connectionnotification,
 		SlotsRange(actorinfo, ACTOR_SLOTS),
 		SlotsRange(pic, PIC_SLOTS), //-
 		SlotsRange(var, VAR_SLOTS), //-
