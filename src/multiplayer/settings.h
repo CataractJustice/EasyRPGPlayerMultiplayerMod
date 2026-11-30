@@ -52,7 +52,10 @@ namespace Settings
 	bool Reconnect(Input::InputButton action);
 	bool ToggleGlobalChatVisibility(Input::InputButton action);
 
-	void LoadSetting(const std::string& name, int* ptr);
+	// One overload per type (never write an int through a bool pointer). Missing
+	// or unusable stored values keep the current value; ints are kept in [min, max].
+	void LoadSetting(const std::string& name, bool* ptr);
+	void LoadSetting(const std::string& name, int* ptr, int min, int max);
 	void SaveSetting(const std::string& name, int value);
 
 	// Loads every setting from persistent storage. Must be called once at
