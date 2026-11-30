@@ -66,11 +66,6 @@ std::string getSystemGraphicName()
 	return std::string(Main_Data::game_system->GetSystemName());
 }
 
-void showConnectionMessageInChat(const std::string& username) 
-{
-	Chat_Integrated::showInfo(username + " joined.");
-}
-
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
@@ -88,6 +83,5 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
-	emscripten::function("showConnectionMessageInChat", &showConnectionMessageInChat);
 }
 #endif
