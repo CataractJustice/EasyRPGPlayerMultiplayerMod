@@ -87,8 +87,9 @@
         opacity: 1;
       }
 
-      #viewport:fullscreen #controls-fullscreen .icon-enter,
-      #viewport:not(:fullscreen) #controls-fullscreen .icon-exit {
+      /* .is-fullscreen also covers fullscreen done by the embedding page */
+      #viewport.is-fullscreen #controls-fullscreen .icon-enter,
+      #viewport:not(.is-fullscreen) #controls-fullscreen .icon-exit {
         display: none;
       }
 
@@ -383,9 +384,29 @@
         }
       });
 
+      /** The embedding page's document, when it is reachable (same origin) */
+      const hostDocument = (() => {
+        try {
+          return window.parent !== window ? window.parent.document : null;
+        } catch {
+          return null;
+        }
+      })();
+
+      /** True while someone types in a text field of the embedding page (e.g. the chat) */
+      function isTypingInHost() {
+        const active = hostDocument?.activeElement;
+        return !!active && (active.matches("input, textarea") || active.isContentEditable);
+      }
+
       // Focus the canvas on hover/click so keyboard input reaches the game
-      // (e.g. when embedded in another page)
-      canvas.addEventListener("mouseenter", () => canvas.focus());
+      // (e.g. when embedded in another page). Hovering doesn't take the
+      // keyboard away from a text field being typed in.
+      canvas.addEventListener("mouseenter", () => {
+        if (!isTypingInHost()) {
+          canvas.focus();
+        }
+      });
       canvas.addEventListener("click", () => canvas.focus());
 
       // Buttons grab focus when clicked and would swallow the arrow keys;
@@ -394,11 +415,32 @@
         .getElementById("controls")
         .addEventListener("click", () => canvas.focus({ preventScroll: true }));
 
+      /**
+       * Fullscreen provided by the embedding page, if any. With the integrated
+       * chat the page makes its whole game area fullscreen, so that its chat
+       * input stays focusable (see src/integrated-chat.js).
+       */
+      function getHostFullscreen() {
+        try {
+          return window.parent !== window
+            ? window.parent.EasyRPGMultiplayer?.fullscreen ?? null
+            : null;
+        } catch {
+          return null;
+        }
+      }
+
+      const isFullscreen = () =>
+        !!document.fullscreenElement || !!getHostFullscreen()?.isActive();
+
       // Element fullscreen is unavailable in some browsers, e.g. iPhone Safari
       const fullscreenButton = document.getElementById("controls-fullscreen");
-      if (document.fullscreenEnabled) {
+      if (getHostFullscreen()?.enabled ?? document.fullscreenEnabled) {
         fullscreenButton.addEventListener("click", () => {
-          if (document.fullscreenElement) {
+          const hostFullscreen = getHostFullscreen();
+          if (hostFullscreen) {
+            hostFullscreen.toggle();
+          } else if (document.fullscreenElement) {
             document.exitFullscreen();
           } else {
             viewport.requestFullscreen();
@@ -408,16 +450,21 @@
         fullscreenButton.hidden = true;
       }
 
-      document.addEventListener("fullscreenchange", () => {
-        canvas.focus({ preventScroll: true });
-        // The icon swaps via the :fullscreen CSS rule; only the label, which
-        // CSS cannot set, has to follow the state here
-        const label = document.fullscreenElement
-          ? "Exit fullscreen"
-          : "Enter fullscreen";
+      function onFullscreenChange() {
+        // Keyboard back to the game, unless the chat is being typed in
+        if (!isTypingInHost()) {
+          canvas.focus({ preventScroll: true });
+        }
+        const fullscreen = isFullscreen();
+        viewport.classList.toggle("is-fullscreen", fullscreen);
+        // The icon swaps via the .is-fullscreen CSS rule; only the label,
+        // which CSS cannot set, has to follow the state here
+        const label = fullscreen ? "Exit fullscreen" : "Enter fullscreen";
         fullscreenButton.setAttribute("aria-label", label);
         fullscreenButton.title = label;
-      });
+      }
+      document.addEventListener("fullscreenchange", onFullscreenChange);
+      hostDocument?.addEventListener("fullscreenchange", onFullscreenChange);
 
       if (hasTouchscreen) {
         for (const button of document.querySelectorAll("[data-key]")) {
