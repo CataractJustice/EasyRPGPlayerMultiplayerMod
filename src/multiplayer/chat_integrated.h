@@ -39,6 +39,15 @@ namespace Chat_Integrated {
 	void setStatusRoom(unsigned int roomID);
 	void toggleGlobalChat();
 
+	/** Scroll the message log smoothly by arrow key steps, positive goes up (older) */
+	void ScrollLog(int steps);
+	/**
+	 * Mouse wheel at x (main surface coordinates). Scrolls the message log and
+	 * returns true when the pointer is over the chat panel, so the game can
+	 * ignore that wheel movement. notches: positive goes up.
+	 */
+	bool ProcessMouseWheel(int x, float notches);
+
 	/** Show an informational/error line in the chat log */
 	void showInfo(std::string msg);
 	void clearMessages();

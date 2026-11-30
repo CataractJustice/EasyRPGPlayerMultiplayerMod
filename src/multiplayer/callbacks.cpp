@@ -58,6 +58,9 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("setChatInputState", &Chat_Integrated::setInputState);
 	emscripten::function("showChatInfo", &Chat_Integrated::showInfo);
 	emscripten::function("clearChatMessages", &Chat_Integrated::clearMessages);
+	// Chat keys pressed while the web chat input has the keyboard
+	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
+	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 #endif
 }
 #endif

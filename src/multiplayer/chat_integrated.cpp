@@ -3,6 +3,9 @@
 #include <vector>
 #include <utility>
 #include <regex>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 #include "window_base.h"
 #include "scene.h"
 #include "bitmap.h"
@@ -42,6 +45,10 @@ namespace {
 	// Constants for chat input limits
 	const unsigned int MAXCHARSINPUT_MESSAGE = 512;
 	const unsigned int MAXMESSAGES = 100;
+
+	// Message log scrolling, in pixels: per arrow key press, per mouse wheel notch
+	constexpr int SCROLL_STEP = 12;
+	constexpr float WHEEL_STEP = 24.f;
 
 	struct ChatEntry {
 		std::string colorA;
@@ -450,7 +457,13 @@ namespace {
 
 		Window_Base scrollBox;
 		std::vector<DrawableChatEntry> messages;
+		// Scroll offsets count pixels up from the newest message. scrollPosition
+		// (what is drawn) eases towards scrollTarget, see animateScroll().
 		int scrollPosition = 0;
+		float scrollCurrent = 0;
+		float scrollTarget = 0;
+		std::chrono::steady_clock::time_point lastScrollFrame;
+		bool scrollBarWanted = false;  // chat open: always show the scroll bar
 		unsigned int scrollContentHeight = 0;
 		unsigned short visibilityFlags = CV_LOCAL | CV_GLOBAL;
 		BitmapRef currentTheme;
@@ -564,12 +577,30 @@ namespace {
 		}
 
 		void assertScrollBounds() {
-			const unsigned int maxScroll = std::max<int>(0, scrollContentHeight - BOUNDS.height);
-			scrollPosition = std::max<int>(scrollPosition, 0);
-			scrollPosition = std::min<int>(scrollPosition, maxScroll);
+			const float maxScroll = std::max<int>(0, int(scrollContentHeight) - int(BOUNDS.height));
+			scrollTarget = std::clamp(scrollTarget, 0.f, maxScroll);
+			scrollCurrent = std::clamp(scrollCurrent, 0.f, maxScroll);
+			scrollPosition = std::lround(scrollCurrent);
+		}
+
+		// Called every drawn frame. Time based, so it scrolls at the same speed
+		// at any frame rate: covers most of the way in about 0.15 seconds.
+		void animateScroll() {
+			const auto now = std::chrono::steady_clock::now();
+			const float dt = std::min(std::chrono::duration<float>(now - lastScrollFrame).count(), 0.1f);
+			lastScrollFrame = now;
+			if (scrollCurrent == scrollTarget) return;
+			scrollCurrent += (scrollTarget - scrollCurrent) * (1.f - std::exp(-dt * 20.f));
+			if (std::abs(scrollTarget - scrollCurrent) < 0.5f) {
+				scrollCurrent = scrollTarget;
+			}
+			scrollPosition = std::lround(scrollCurrent);
+			updateScrollBar();
 		}
 
 		void updateScrollBar() {
+			// Shown while the chat is open, or while the log isn't at the newest message
+			scrollBox.SetVisible(scrollBarWanted || scrollTarget > 0 || scrollPosition > 0);
 			if (scrollContentHeight <= BOUNDS.height) {
 				scrollBox.SetX(BOUNDS.x + BOUNDS.width);
 				return;
@@ -594,7 +625,7 @@ namespace {
 		DrawableChatLog(int x, int y, int w, int h) : Drawable(Z_CHAT, Drawable::Flags::Global), BOUNDS(x, y, w, h), scrollBox(0, 0, scrollFrame + scrollBleed, 0, Drawable::Flags::Global) {
 			DrawableMgr::Register(this);
 			scrollBox.SetZ(Z_CHAT);
-			scrollBox.SetVisible(true);
+			scrollBox.SetVisible(false);
 			currentTheme = Cache::SystemOrBlack();
 		}
 
@@ -604,6 +635,7 @@ namespace {
 		}
 
 		void Draw(Bitmap& dst) {
+			animateScroll();
 			int nextHeight = -scrollPosition;
 			unsigned int nMessages = messages.size();
 			for (int i = nMessages - 1; i >= 0; i--) {
@@ -636,7 +668,13 @@ namespace {
 			messages.push_back(dMsg);
 
 			if (messageVisible(dMsg, visibilityFlags)) {
-				scrollContentHeight += dMsg.renderGraphic->GetRect().height;
+				const unsigned int height = dMsg.renderGraphic->GetRect().height;
+				scrollContentHeight += height;
+				if (scrollTarget > 0) {
+					// Scrolled up to read older messages: keep them in place
+					scrollTarget += height;
+					scrollCurrent += height;
+				}
 				refreshScroll();
 			}
 		}
@@ -656,17 +694,20 @@ namespace {
 			}
 		}
 
-		void setScroll(int s) {
-			scrollPosition = s;
+		/** Smoothly scroll to an offset (0 = newest message at the bottom) */
+		void scrollTo(float s) {
+			scrollTarget = s;
 			refreshScroll();
 		}
 
-		void scroll(int delta) {
-			setScroll(scrollPosition + delta);
+		/** Smoothly scroll by an amount of pixels, positive goes up */
+		void scroll(float delta) {
+			scrollTo(scrollTarget + delta);
 		}
 
 		void showScrollBar(bool v) {
-			scrollBox.SetVisible(v);
+			scrollBarWanted = v;
+			updateScrollBar();
 		}
 
 		void toggleVisibilityFlag(Chat_Integrated::VisibilityType v) {
@@ -693,7 +734,8 @@ namespace {
 			}
 			scrollContentHeight = newContentHeight;
 			int scrollDelta = postAnchorY - preAnchorY;
-			scrollPosition += scrollDelta;
+			scrollTarget += scrollDelta;
+			scrollCurrent += scrollDelta;
 			refreshScroll();
 			visibilityFlags = newVisibilityFlags;
 		}
@@ -774,11 +816,16 @@ namespace {
 
 		// Called once per key press (and key repeat)
 		void scrollUp() {
-			dLog.scroll(+12);
+			dLog.scroll(+SCROLL_STEP);
 		}
 
 		void scrollDown() {
-			dLog.scroll(-12);
+			dLog.scroll(-SCROLL_STEP);
+		}
+
+		/** Positive goes up (older messages) */
+		void scrollBy(float pixels) {
+			dLog.scroll(pixels);
 		}
 
 		void setFocus(bool focused) {
@@ -789,7 +836,8 @@ namespace {
 				dLog.setHeight(SCREEN_TARGET_HEIGHT - statusHeight - typeHeight);
 			} else {
 				dLog.setHeight(SCREEN_TARGET_HEIGHT - statusHeight);
-				dLog.setScroll(0);
+				// Closing the chat glides back down to the newest message
+				dLog.scrollTo(0);
 			}
 		}
 
@@ -930,9 +978,10 @@ namespace {
 		}
 		if (utf8text.empty()) return;
 
-		// Send chat message
+		// Send chat message. Starting it with "!" sends it to the global chat.
 		if (utf8text[0] == '!') {
 			utf8text = utf8text.substr(1);
+			if (utf8text.empty()) return;
 			// Global chat
 			OChatMsgPacket msgPacket(utf8text, getClientUsername(), DataPacketFlag::broadcastForGame);
 			sendMessage((unsigned char*)&msgPacket, sizeof(msgPacket));
@@ -1049,6 +1098,18 @@ void Chat_Integrated::setStatusRoom(unsigned int roomID) {
 void Chat_Integrated::toggleGlobalChat() {
 	if (chatBox == nullptr) return;
 	chatBox->toggleVisibilityFlag(CV_GLOBAL);
+}
+
+void Chat_Integrated::ScrollLog(int steps) {
+	if (chatBox == nullptr) return;
+	chatBox->scrollBy(float(steps * SCROLL_STEP));
+}
+
+bool Chat_Integrated::ProcessMouseWheel(int x, float notches) {
+	if (chatBox == nullptr) return false;
+	if (x < SCREEN_TARGET_WIDTH || x >= SCREEN_TARGET_WIDTH + CHAT_WIDTH) return false;
+	chatBox->scrollBy(notches * WHEEL_STEP);
+	return true;
 }
 
 bool Chat_Integrated::HasInstance() {
