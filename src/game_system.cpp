@@ -44,6 +44,9 @@
 #ifdef CHAT_INTEGRATED
 #include "multiplayer/chat_integrated.h"
 #endif
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 Game_System::Game_System()
 	: dbsys(&lcf::Data::system)
@@ -253,6 +256,11 @@ void Game_System::ReloadSystemGraphic() {
 	//Multiplayer
 	sendPacket(OSystemPacket((std::string)GetSystemName()));
 	updateOwnNametagBitmap();
+	#ifdef __EMSCRIPTEN__
+	EM_ASM({
+		window.parent.EasyRPGMultiplayer.setSystemTheme(UTF8ToString($0));
+	}, GetSystemName().data());
+	#endif
 	#ifdef CHAT_INTEGRATED
 	Chat_Integrated::refresh();
 	#endif
