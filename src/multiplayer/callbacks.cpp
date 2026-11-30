@@ -7,6 +7,8 @@
 #include "init.h"
 #include "multiplayercharacter.h"
 #include "output.h"
+#include "main_data.h"
+#include "game_system.h"
 #ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
 #endif
@@ -44,6 +46,11 @@ void setUserNametagById(const std::string& userId64, const std::string& username
 	MultiplayerCharacter::characters[userId]->SetNametag(username);
 }
 
+std::string getSystemGraphicName() 
+{
+	return std::string(Main_Data::game_system->GetSystemName());
+}
+
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
@@ -61,6 +68,7 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	// Chat keys pressed while the web chat input has the keyboard
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
+	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
 #endif
 }
 #endif
