@@ -199,35 +199,73 @@ void sendMessage(unsigned char* data, unsigned int byteLength)
 	#endif
 }
 
-void onMessage(unsigned char* data, unsigned int byteLength) 
+namespace
+{
+	// connect, inmap and disconnect packets: who, and (newer servers) for which room.
+	struct RoomPacketInfo
+	{
+		uint64_t accountId = 0;
+		bool hasRoom = false;
+		unsigned int mapId = 0;
+	};
+
+	// Older servers don't send the room: the packet ends after the account id.
+	constexpr unsigned int LEGACY_ROOM_PACKET_SIZE = sizeof(IncomingPacket) + sizeof(uint64_t);
+
+	bool ReadRoomPacket(const unsigned char* data, unsigned int byteLength, RoomPacketInfo& info)
+	{
+		static_assert(sizeof(ConnectPacket) == sizeof(InMapPacket) && sizeof(InMapPacket) == sizeof(DisconnectPacket),
+			"connect, inmap and disconnect packets share one layout");
+		if(byteLength == sizeof(InMapPacket))
+		{
+			InMapPacket packet;
+			memcpy(&packet, data, byteLength);
+			info.accountId = packet.accountId;
+			info.mapId = packet.mapId;
+			info.hasRoom = true;
+			return true;
+		}
+		if(byteLength == LEGACY_ROOM_PACKET_SIZE)
+		{
+			memcpy(&info.accountId, data + sizeof(IncomingPacket), sizeof(uint64_t));
+			return true;
+		}
+		return false;
+	}
+
+	// Packets can arrive after we moved to another room (they were sent while we
+	// were still in the old one). The room they carry tells those apart.
+	bool IsForOtherRoom(const RoomPacketInfo& info)
+	{
+		return info.hasRoom && info.mapId != getCurrentMapId();
+	}
+}
+
+void onMessage(unsigned char* data, unsigned int byteLength)
 {
 	IncomingPacket packet;
 	memcpy(&packet, data, sizeof(packet));
 	switch (packet.type)
 	{
 	case IPacketType::connect:
+	case IPacketType::inmap:
 	{
-		if(sizeof(ConnectPacket) != byteLength) return;
-		ConnectPacket connectPacket;
-		memcpy(&connectPacket, data, byteLength);
-		MultiplayerCharacter::MakeCharacter(connectPacket.accountId);
-	}
-		break;
-	case IPacketType::inmap: 
-	{
-		if(sizeof(InMapPacket) != byteLength) return;
-		InMapPacket inMapPacket;
-		memcpy(&inMapPacket, data, byteLength);
-		MultiplayerCharacter::MakeCharacter(inMapPacket.accountId);
+		RoomPacketInfo info;
+		if(!ReadRoomPacket(data, byteLength, info)) return;
+		if(IsForOtherRoom(info)) return;
+		// With the room known the player is certainly here. Without it (older
+		// server) they only count as here once they send data for this room.
+		MultiplayerCharacter::MakeCharacter(info.accountId, info.hasRoom);
 	}
 	break;
 
 	case IPacketType::disconnect:
 	{
-		if(sizeof(DisconnectPacket) != byteLength) return;
-		DisconnectPacket disconnectPacket;
-		memcpy(&disconnectPacket, data, byteLength);
-		MultiplayerCharacter::RemovePlayer(disconnectPacket.accountId);
+		RoomPacketInfo info;
+		if(!ReadRoomPacket(data, byteLength, info)) return;
+		// Someone leaving the room we already left: nobody to remove here
+		if(IsForOtherRoom(info)) return;
+		MultiplayerCharacter::RemovePlayer(info.accountId);
 	}
 	break;
 

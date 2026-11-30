@@ -66,8 +66,9 @@ void MultiplayerCharacter::Update()
 	if (this->sprite)
 	{
 		// Fade in when appearing/teleporting and out when hidden, like the nametag
-		int fade = this->sprite_fade.Update(this->IsVisible(), this->GetX(), this->GetY());
-		if (this->IsVisible())
+		const bool shown = this->confirmed && this->IsVisible();
+		int fade = this->sprite_fade.Update(shown, this->GetX(), this->GetY());
+		if (shown)
 		{
 			this->sprite->Update();
 			this->sprite->SetFlashEffect(this->GetFlashColor());
@@ -77,7 +78,7 @@ void MultiplayerCharacter::Update()
 	}
 
 	if (this->nametag_sprite) {
-		bool visible = getShouldDisplayNametags() && this->IsVisible() && !this->nametag.empty();
+		bool visible = getShouldDisplayNametags() && this->confirmed && this->IsVisible() && !this->nametag.empty();
 		int fade = this->nametag_fade.Update(visible, this->GetX(), this->GetY());
 		Nametags::ApplyFade(*this->nametag_sprite, fade, this->GetOpacity());
 		if (fade > 0) {
@@ -88,7 +89,7 @@ void MultiplayerCharacter::Update()
 			}
 			for(auto[id, character] : characters) 
 			{
-				if(id > this->id && character->GetX() == this->GetX() && character->GetY() == this->GetY()) 
+				if(id > this->id && character->confirmed && character->GetX() == this->GetX() && character->GetY() == this->GetY())
 				{
 					stackHeight++;
 				}
@@ -254,9 +255,11 @@ void MultiplayerCharacter::SetNametag(const std::string& newnametag)
 	}
 }
 
-void MultiplayerCharacter::MakeCharacter(uint64_t id) 
+void MultiplayerCharacter::MakeCharacter(uint64_t id, bool confirmed)
 {
 	characters[id] = std::make_shared<MultiplayerCharacter>(id);
+	if(confirmed)
+		characters[id]->Confirm();
 }
 
 void MultiplayerCharacter::UpdateCharacters() 
@@ -405,5 +408,11 @@ void MultiplayerCharacter::OnMapDispose()
 
 int MultiplayerCharacter::GetPlayerCount() 
 {
-	return MultiplayerCharacter::characters.size() + 1;
+	int count = 1;
+	for(const auto& entry : MultiplayerCharacter::characters)
+	{
+		if(entry.second->IsConfirmed())
+			count++;
+	}
+	return count;
 }
