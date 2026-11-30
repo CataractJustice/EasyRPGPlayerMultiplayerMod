@@ -1310,6 +1310,10 @@ if(PLAYER_BUILD_EXECUTABLE AND ${PLAYER_TARGET_PLATFORM} MATCHES "^SDL.*$" AND N
 			 -sEXPORTED_FUNCTIONS=_main,_malloc,_free")
 		set_source_files_properties("src/platform/sdl/main.cpp" PROPERTIES
 			OBJECT_DEPENDS "${PLAYER_JS_PREJS};${PLAYER_JS_POSTJS};${PLAYER_JS_SHELL}")
+		# The generated easyrpg-player.html (and .js) must be linked again when one of
+		# these changes: they are inputs of the link step, not of any compiled file.
+		set_property(TARGET ${EXE_NAME} APPEND PROPERTY
+			LINK_DEPENDS "${PLAYER_JS_PREJS};${PLAYER_JS_POSTJS};${PLAYER_JS_SHELL}")
 
 		if(PLAYER_JS_BUILD_SHELL)
 			set_target_properties(${EXE_NAME} PROPERTIES SUFFIX ".html")
