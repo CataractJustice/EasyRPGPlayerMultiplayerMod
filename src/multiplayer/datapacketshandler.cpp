@@ -31,11 +31,15 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		return;
 	IDataPacket packetHeader;
 	memcpy(&packetHeader, packetData, sizeof(IDataPacket));
-	if(
-		!(packetHeader.scope & DataPacketFlag::broadcastForGame) && 
-		!(packetHeader.scope & DataPacketFlag::broadcastForServer) &&
-		packetHeader.mapId != getCurrentMapId()
-	) 
+	// The server stamps every packet with the room the receiver was in when it
+	// was sent. Packets for the room we just left can still arrive after we
+	// changed rooms: drop them. Game and server wide data is not tied to a room.
+	// (scope is a value of DataPacketScope, not a set of bit flags)
+	const bool roomIndependent =
+		packetHeader.scope == DataPacketScope::game ||
+		packetHeader.scope == DataPacketScope::server ||
+		packetHeader.scope == DataPacketScope::direct;
+	if(!roomIndependent && packetHeader.mapId != getCurrentMapId())
 	{
 		return;
 	}
@@ -44,6 +48,11 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		Output::Warning("Received data with unknown slot {} with owner id {}", packetHeader.slot, packetHeader.ownerId);
 	}
 	std::shared_ptr<MultiplayerCharacter> dataOwnerCharacter = MultiplayerCharacter::GetPlayer(packetHeader.ownerId);
+	// Room data from a player proves they are in this room (see MultiplayerCharacter::Confirm)
+	if(dataOwnerCharacter.get() && packetHeader.scope == DataPacketScope::map)
+	{
+		dataOwnerCharacter->Confirm();
+	}
 	switch (packetHeader.slot)
 	{
 	case DataPacketSlot::position:
