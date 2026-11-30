@@ -10,6 +10,7 @@
 #include "text.h"
 #include "async_handler.h"
 #include "nametags.h"
+#include <algorithm>
 #include <cmath>
 #include "settings.h"
 #include "multiplayerstate.h"
@@ -328,9 +329,13 @@ float MultiplayerCharacter::GetDistanceToPlayer()
 
 void MultiplayerCharacter::PlaySound(lcf::rpg::Sound sound) 
 {
+	// "SFX sync" off: other players' sounds are not played
+	if (!Settings::sfxSync) {
+		return;
+	}
 	float l = GetDistanceToPlayer();
 
-	sound.volume = sound.volume * ((float)Settings::sfxVolume) * 0.01f * std::max(1.0f - l / ((float)Settings::sfxDistance), 0.0f);
+	sound.volume = sound.volume * ((float)Settings::sfxVolume) * 0.01f * std::max(1.0f - l / ((float)std::max(Settings::sfxDistance, 1)), 0.0f);
 
 	Main_Data::game_system->SePlay(sound);
 }
