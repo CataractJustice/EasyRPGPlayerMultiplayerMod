@@ -16,7 +16,6 @@
 EMSCRIPTEN_WEBSOCKET_T emsocket;
 
 EM_BOOL onEmOpen(int eventType, const EmscriptenWebSocketOpenEvent *websocketEvent, void *userData) {
-	onConnect();
 	return EM_TRUE;
 }
 
@@ -24,7 +23,6 @@ EM_BOOL onEmClose(int eventType, const EmscriptenWebSocketCloseEvent *websocketE
 	emscripten_websocket_deinitialize();
 	return EM_TRUE;
 }
-
 
 EM_BOOL onEmMessage(int eventType, const EmscriptenWebSocketMessageEvent *websocketEvent, void *userData) {
 	onMessage(websocketEvent->data, websocketEvent->numBytes);
@@ -70,6 +68,7 @@ void Connect(std::string url, std::string game, Credentials credentials)
 
 	emsocket = emscripten_websocket_new(&ws_attrs);
 	emscripten_websocket_set_onopen_callback(emsocket, NULL, onEmOpen);
+
 	emscripten_websocket_set_onclose_callback(emsocket, NULL, onEmClose);
 	emscripten_websocket_set_onmessage_callback(emsocket, NULL, onEmMessage);
 	#else
@@ -115,6 +114,8 @@ void Connect(std::string url, std::string game, Credentials credentials)
 }
 
 int reconnectTimeout = 200;
+const int sendStateTimeout = 60;
+int sendStateTimeoutCounter = sendStateTimeout;
 
 void ConnectionUpdate() 
 {
@@ -150,6 +151,12 @@ void ConnectionUpdate()
 				window.parent.EasyRPGMultiplayer.setConnection(true);
 			});
 			wasConnected = true;
+			sendStateTimeoutCounter = sendStateTimeout;
+		}
+		sendStateTimeoutCounter--;
+		if(sendStateTimeoutCounter == 0) 
+		{
+			sendAllSettings();
 		}
 	}
 	else 
@@ -169,11 +176,6 @@ void ConnectionUpdate()
 		}
 	}
 	#endif
-}
-
-void onConnect() 
-{
-	sendAllSettings();
 }
 
 void sendMessage(unsigned char* data, unsigned int byteLength) 

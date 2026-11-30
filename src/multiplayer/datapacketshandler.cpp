@@ -28,7 +28,10 @@
 void HandleDataPacket(unsigned char* packetData, int byteLength) 
 {
 	if(sizeof(IDataPacket) > byteLength)
+	{
+		Output::Warning("Rejected packet due to size mismatch");
 		return;
+	}
 	IDataPacket packetHeader;
 	memcpy(&packetHeader, packetData, sizeof(IDataPacket));
 	// The server stamps every packet with the room the receiver was in when it
@@ -41,6 +44,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		packetHeader.scope == DataPacketScope::direct;
 	if(!roomIndependent && packetHeader.mapId != getCurrentMapId())
 	{
+		Output::Warning("Rejected map scope packet due to map id mismatch");
 		return;
 	}
 	if(packetHeader.slot >= DataPacketSlot::lastSlot) 

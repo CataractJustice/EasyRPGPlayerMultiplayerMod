@@ -6,6 +6,7 @@
 #include "packets/movespeedpacket.h"
 #include "packets/systempacket.h"
 #include "packets/connectionnotification.h"
+#include "packets/chatmsgpacket.h"
 #include "init.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -78,6 +79,7 @@ void sendAllSettings()
 	sendMessage((unsigned char*)&systemPacket, sizeof(systemPacket));
 	OConnectionNotificationPacket connectNotifPacket;
 	sendMessage((unsigned char*)&connectNotifPacket, sizeof(connectNotifPacket));
+	
 }
 
 bool getShouldDisplayOwnNametag()
