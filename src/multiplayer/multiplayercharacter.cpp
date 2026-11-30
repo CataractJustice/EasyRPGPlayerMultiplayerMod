@@ -264,9 +264,11 @@ void MultiplayerCharacter::MakeCharacter(uint64_t id, bool confirmed)
 
 void MultiplayerCharacter::UpdateCharacters() 
 {
-	for(auto map_pair : characters) 
+	for(auto map_pair : characters)
 	{
-		map_pair.second->Update();
+		// Never update an empty entry, that would crash the game
+		if(map_pair.second)
+			map_pair.second->Update();
 	}
 }
 
