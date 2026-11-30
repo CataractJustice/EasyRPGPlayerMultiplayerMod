@@ -1,6 +1,6 @@
 #include "connectionnotification.h"
 
-OConnectionNotificationPacket::OConnectionNotificationPacket() 
+OConnectionNotificationPacket::OConnectionNotificationPacket() : ODataPacket()
 {
 	this->flags = DataPacketFlag::broadcastForGame;
 	this->slot = DataPacketSlot::connectionnotification;

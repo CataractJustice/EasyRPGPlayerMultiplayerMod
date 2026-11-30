@@ -20,9 +20,7 @@
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "nametagscache.h"
-#ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
-#endif
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -207,6 +205,36 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		if(sizeof(IConnectionNotificationPacket) != byteLength) 
 		{
 			return;
+		}
+		std::string cachedName;
+		if(findStoredUserNametag(packetHeader.ownerId, cachedName)) 
+		{
+			Chat_Integrated::showInfo(cachedName + " joined.");
+		}
+		else 
+		{
+			#ifdef __EMSCRIPTEN__
+			std::string userIdStr = std::to_string(packetHeader.ownerId);
+			EM_ASM({
+				(async () => {
+					try {
+						const user = await window.parent.EasyRPGMultiplayer.getUsernameById(UTF8ToString($0));
+						if (!user || !user.username || !user.id)
+							return;
+						console.log(`Got connection notification from ${user.username}, [${user.id}]`);
+						//cache the nametag
+						window.easyrpgPlayer.setUserNametagById(String(user.id), user.username);
+						//send notification
+						window.easyrpgPlayer.showConnectionMessageInChat(user.username);
+					} catch(error) 
+					{
+						console.error("Failed to load username:", error);
+					}
+				})();
+			}, userIdStr.c_str());
+			#else
+			/*TO-DO: implement*/
+			#endif
 		}
 	}
 	break;

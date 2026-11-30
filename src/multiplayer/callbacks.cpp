@@ -10,6 +10,7 @@
 #include "output.h"
 #include "main_data.h"
 #include "game_system.h"
+#include "nametagscache.h"
 #ifdef CHAT_INTEGRATED
 #include "chat_integrated.h"
 #endif
@@ -40,15 +41,16 @@ int getMapPlayerCount()
 	return MultiplayerCharacter::GetPlayerCount();
 }
 
+//This is used to set multiplayer character nametag and chaches the nametag even if no character was present
 void setUserNametagById(const std::string& userId64, const std::string& username) 
 {
-	Output::Debug("Username loaded");
 	char* end = nullptr;
 	const uint64_t userId = std::strtoull(userId64.c_str(), &end, 10);
 	if (userId64.empty() || end == userId64.c_str() || *end != '\0')
 	{
 		return;
 	}
+	storeUserNametag(userId, username);
 	// The name arrives after a web request: by then the player may have left the room
 	// or the room may have changed. Look the player up without adding anything:
 	// `characters[userId]` would add an empty entry for them and the game would
@@ -64,6 +66,11 @@ void setUserNametagById(const std::string& userId64, const std::string& username
 std::string getSystemGraphicName() 
 {
 	return std::string(Main_Data::game_system->GetSystemName());
+}
+
+void showConnectionMessageInChat(const std::string& username) 
+{
+	Chat_Integrated::showInfo(username + " joined.");
 }
 
 EMSCRIPTEN_BINDINGS(my_module) {
@@ -84,6 +91,7 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
+	emscripten::function("showConnectionMessageInChat", &showConnectionMessageInChat);
 #endif
 }
 #endif

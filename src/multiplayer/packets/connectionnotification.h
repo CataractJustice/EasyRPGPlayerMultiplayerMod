@@ -4,7 +4,6 @@
 #pragma pack(1)
 struct IConnectionNotificationPacket : IDataPacket
 {
-	unsigned char facing;
 };
 
 struct OConnectionNotificationPacket : ODataPacket

@@ -199,7 +199,7 @@ MultiplayerCharacter::MultiplayerCharacter(uint64_t id) : Game_PlayerBase(MPlaye
 						 return;
 
 					console.log("Calling callback");
-					window.easyrpgPlayer.setUserNametagById(user.id, user.username);
+					window.easyrpgPlayer.setUserNametagById(String(user.id), user.username);
 			  } catch (error) {
 					console.error("Failed to load username:", error);
 			  }
@@ -250,7 +250,6 @@ void MultiplayerCharacter::SetSystem(const std::string& newsystem)
 
 void MultiplayerCharacter::SetNametag(const std::string& newnametag) 
 {
-	storeUserNametag(this->id, newnametag);
 	if (this->nametag != newnametag) {
 		this->nametag = newnametag;
 		Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);

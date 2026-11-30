@@ -516,6 +516,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/nametagpacket.cpp
 	src/multiplayer/packets/chatmsgpacket.h
 	src/multiplayer/packets/chatmsgpacket.cpp
+	src/multiplayer/packets/connectionnotification.cpp
+	src/multiplayer/packets/connectionnotification.h
 	src/multiplayer/connection.h
 	src/multiplayer/init.cpp
 	src/multiplayer/credentials.h
@@ -536,6 +538,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/settings_scene.cpp
 	src/multiplayer/textbubble.h
 	src/multiplayer/textbubble.cpp
+	src/multiplayer/nametagscache.h
+	src/multiplayer/nametagscache.cpp
 )
 
 # The integrated chat is compiled into every SDL3 build (see the SDL3 platform
