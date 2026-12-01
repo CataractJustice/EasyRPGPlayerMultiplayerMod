@@ -37,6 +37,8 @@
 #include <cassert>
 #include <optional>
 
+#include "multiplayer/settings.h"
+
 Game_Event::Game_Event(int map_id, const lcf::rpg::Event* event) :
 	Game_EventBase(Event),
 	event(event)
@@ -433,7 +435,6 @@ void Game_Event::UpdateNextMovementAction() {
 		return;
 	}
 
-	const bool control_movement = NpcSync::ShouldControlEventMovement(GetId());
 	UpdateMoveRoute(data()->move_route_index, data()->move_route, true);
 
 	CheckEventAutostart();
@@ -443,10 +444,6 @@ void Game_Event::UpdateNextMovementAction() {
 	}
 
 	CheckEventCollision();
-
-	if (!control_movement) {
-		return;
-	}
 
 	if (!page
 			|| IsPaused()
@@ -489,6 +486,18 @@ void Game_Event::SetMaxStopCountForRandom() {
 }
 
 void Game_Event::MoveTypeRandom() {
+	if(Settings::npcSync)
+	{
+		const bool control_movement = NpcSync::ShouldControlEventMovement(GetId());
+		if(!control_movement) {
+			return;
+		}
+	}
+	bool towards = false;
+	if (NpcSync::GetClosestPlayerMovementTarget(GetId(), *this, towards)) {
+		MoveTypeTowardsOrAwayPlayer(towards);
+		return;
+	}
 	int draw = Rand::GetRandomNumber(0, 9);
 
 	const auto prev_dir = GetDirection();
@@ -571,7 +580,10 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 
 	const auto prev_dir = GetDirection();
 	Game_Character* target = &GetPlayer();
-	if (NpcSync::ShouldUseClosestPlayerTarget(GetId())) {
+	if (Game_Character* movement_target =
+			NpcSync::GetClosestPlayerMovementTarget(GetId(), *this, towards)) {
+		target = movement_target;
+	} else if (NpcSync::ShouldUseClosestPlayerTarget(GetId())) {
 		if (Game_Character* closest = NpcSync::GetClosestPlayer(*this)) {
 			target = closest;
 		}

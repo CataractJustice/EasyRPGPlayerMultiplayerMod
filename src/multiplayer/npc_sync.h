@@ -12,5 +12,7 @@ namespace NpcSync {
 	void Update();
 	bool ShouldControlEventMovement(int event_id);
 	bool ShouldUseClosestPlayerTarget(int event_id);
+	Game_Character* GetClosestPlayerMovementTarget(
+		int event_id, const Game_Character& character, bool& towards);
 	Game_Character* GetClosestPlayer(const Game_Character& character);
 }

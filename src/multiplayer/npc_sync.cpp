@@ -56,6 +56,13 @@ namespace {
 	std::map<int, unsigned int> position_owners;
 	std::map<int, unsigned int> metadata_owners;
 	std::map<int, unsigned char> last_capabilities;
+	struct MovementIntent {
+		std::uint64_t owner_id;
+		unsigned int client_id;
+		bool towards;
+	};
+	std::map<std::pair<int, unsigned int>, MovementIntent> movement_intents;
+	std::map<int, unsigned char> last_movement_modes;
 	unsigned int client_id = 0;
 	int last_availability = -1;
 	int rules_loaded = 0;
@@ -65,7 +72,8 @@ namespace {
 		message_client_id = 1,
 		message_state = 2,
 		message_availability = 3,
-		message_event_capabilities = 4
+		message_event_capabilities = 4,
+		message_event_movement = 5
 	};
 
 	enum ControlChannel : unsigned char {
@@ -105,6 +113,12 @@ namespace {
 	{
 		data.push_back(static_cast<unsigned char>(value & 0xff));
 		data.push_back(static_cast<unsigned char>((value >> 8) & 0xff));
+	}
+
+	void AppendU32(std::vector<unsigned char>& data, unsigned int value)
+	{
+		AppendU16(data, value);
+		AppendU16(data, value >> 16);
 	}
 
 	unsigned char StateTypeForName(const std::string& type)
@@ -441,10 +455,12 @@ namespace NpcSync {
 		position_owners.clear();
 		metadata_owners.clear();
 		last_capabilities.clear();
+		last_movement_modes.clear();
 		last_availability = -1;
 		last_sent.clear();
 		received_states.clear();
 		last_positions.clear();
+		movement_intents.clear();
 	}
 
 	void SetClientId(unsigned int id)
@@ -452,6 +468,7 @@ namespace NpcSync {
 		client_id = id;
 		last_availability = -1;
 		last_capabilities.clear();
+		last_movement_modes.clear();
 		last_sent.clear();
 	}
 
@@ -465,6 +482,7 @@ namespace NpcSync {
 			last_availability = value;
 		}
 		last_capabilities.clear();
+		last_movement_modes.clear();
 	}
 
 	void HandleDataPacket(unsigned char* data, int length)
@@ -490,6 +508,29 @@ namespace NpcSync {
 			return;
 		}
 		if (header.scope != DataPacketScope::map || header.mapId != static_cast<unsigned int>(getCurrentMapId())) {
+			return;
+		}
+
+		if (payload[0] == message_event_movement) {
+			if (payload_length != 8) {
+				return;
+			}
+			const int event_id = static_cast<int>(ReadU16(payload + 1));
+			const unsigned int movement_client_id = ReadU32(payload + 3);
+			const unsigned char movement = payload[7];
+			if (event_id == 0 || movement_client_id == 0 || movement > 2) {
+				return;
+			}
+			const auto key = std::make_pair(event_id, movement_client_id);
+			if (movement == 0) {
+				movement_intents.erase(key);
+			} else {
+				movement_intents[key] = {
+					header.ownerId,
+					movement_client_id,
+					movement == 1
+				};
+			}
 			return;
 		}
 
@@ -563,6 +604,7 @@ namespace NpcSync {
 			}
 			if (!available) {
 				last_capabilities.clear();
+				last_movement_modes.clear();
 			}
 		}
 
@@ -615,6 +657,26 @@ namespace NpcSync {
 					SendDataPacket(report);
 				}
 				last_capabilities[event_id] = capabilities;
+
+				unsigned char movement = 0;
+				if (Settings::npcPlayerDependentMovementSync && IsEnabled("position", event_id)) {
+					const auto* page = event.GetActivePage();
+					if (page && page->move_type == lcf::rpg::EventPage::MoveType_toward) {
+						movement = 1;
+					} else if (page && page->move_type == lcf::rpg::EventPage::MoveType_away) {
+						movement = 2;
+					}
+				}
+				const auto previous_movement = last_movement_modes.find(event_id);
+				if (movement != 0 || (previous_movement != last_movement_modes.end()
+						&& previous_movement->second != movement)) {
+					std::vector<unsigned char> report{message_event_movement};
+					AppendU16(report, event_id);
+					AppendU32(report, client_id);
+					report.push_back(movement);
+					SendDataPacket(report);
+				}
+				last_movement_modes[event_id] = movement;
 			}
 
 			const std::pair<int, int> position{event.GetX(), event.GetY()};
@@ -675,6 +737,13 @@ namespace NpcSync {
 				++it;
 			}
 		}
+		for (auto it = last_movement_modes.begin(); it != last_movement_modes.end();) {
+			if (!active_events.count(it->first)) {
+				it = last_movement_modes.erase(it);
+			} else {
+				++it;
+			}
+		}
 	}
 
 	bool ShouldControlEventMovement(int event_id)
@@ -692,6 +761,69 @@ namespace NpcSync {
 	bool ShouldUseClosestPlayerTarget(int event_id)
 	{
 		return Settings::npcPlayerDependentMovementSync && IsEnabled("position", event_id);
+	}
+
+	Game_Character* GetClosestPlayerMovementTarget(
+			int event_id, const Game_Character& character, bool& towards)
+	{
+		if (!ShouldUseClosestPlayerTarget(event_id)) {
+			return nullptr;
+		}
+
+		Game_Character* closest = nullptr;
+		std::uint64_t closest_id = 0;
+		std::uint64_t closest_distance = 0;
+		const int map_width = Game_Map::GetTilesX();
+		const int map_height = Game_Map::GetTilesY();
+		auto distance_squared = [&](const Game_Character& player) {
+			int dx = std::abs(character.GetX() - player.GetX());
+			int dy = std::abs(character.GetY() - player.GetY());
+			if (Game_Map::LoopHorizontal() && map_width > 0) {
+				dx %= map_width;
+				dx = std::min(dx, map_width - dx);
+			}
+			if (Game_Map::LoopVertical() && map_height > 0) {
+				dy %= map_height;
+				dy = std::min(dy, map_height - dy);
+			}
+			return static_cast<std::uint64_t>(dx) * dx
+					+ static_cast<std::uint64_t>(dy) * dy;
+		};
+		auto consider = [&](Game_Character* player, std::uint64_t id, bool move_towards) {
+			if (!player) {
+				return;
+			}
+			const auto distance = distance_squared(*player);
+			if (!closest || distance < closest_distance
+					|| (distance == closest_distance && id < closest_id)) {
+				closest = player;
+				closest_id = id;
+				closest_distance = distance;
+				towards = move_towards;
+			}
+		};
+
+		Game_Event* event = Game_Map::GetEvent(event_id);
+		const auto* page = event ? event->GetActivePage() : nullptr;
+		if (page && page->move_type == lcf::rpg::EventPage::MoveType_toward) {
+			consider(Main_Data::game_player.get(), client_id, true);
+		} else if (page && page->move_type == lcf::rpg::EventPage::MoveType_away) {
+			consider(Main_Data::game_player.get(), client_id, false);
+		}
+
+		for (const auto& entry : movement_intents) {
+			const auto& intent = entry.second;
+			if (entry.first.first != event_id || intent.client_id == client_id) {
+				continue;
+			}
+			Game_Character* player = nullptr;
+			auto remote = MultiplayerCharacter::GetPlayer(intent.owner_id);
+			if (remote && remote->IsConfirmed()) {
+				player = remote.get();
+			}
+			consider(player, intent.client_id, intent.towards);
+		}
+		return closest;
 	}
 
 	Game_Character* GetClosestPlayer(const Game_Character& character)
