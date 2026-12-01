@@ -317,6 +317,34 @@ std::optional<lcf::rpg::EventPage::Trigger> Game_Event::GetTrigger() const {
 	return std::nullopt;
 }
 
+bool Game_Event::HasMovementSideEffects() const {
+	if (!page) {
+		return false;
+	}
+
+	const auto trigger = GetTrigger();
+	if ((trigger == lcf::rpg::EventPage::Trigger_touched
+			|| trigger == lcf::rpg::EventPage::Trigger_collision)
+			&& !page->event_commands.empty()) {
+		return true;
+	}
+
+	const auto has_switch_commands = [](const lcf::rpg::MoveRoute& route) {
+		for (const auto& command : route.move_commands) {
+			const auto code = static_cast<lcf::rpg::MoveCommand::Code>(command.command_id);
+			if (code == lcf::rpg::MoveCommand::Code::switch_on
+					|| code == lcf::rpg::MoveCommand::Code::switch_off) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	return (page->move_type == lcf::rpg::EventPage::MoveType_custom
+				&& has_switch_commands(page->move_route))
+			|| (IsMoveRouteOverwritten() && has_switch_commands(data()->move_route));
+}
+
 
 bool Game_Event::ScheduleForegroundExecution(bool by_decision_key, bool face_player) {
 	// RPG_RT always resets this everytime this function is called, whether successful or not
@@ -401,14 +429,14 @@ bool Game_Event::Move(int dir) {
 }
 
 void Game_Event::UpdateNextMovementAction() {
-	if (!NpcSync::ShouldControlEventMovement(GetId())) {
-		return;
-	}
 	if (!page) {
 		return;
 	}
 
-	UpdateMoveRoute(data()->move_route_index, data()->move_route, true);
+	const bool control_movement = NpcSync::ShouldControlEventMovement(GetId());
+	if (control_movement) {
+		UpdateMoveRoute(data()->move_route_index, data()->move_route, true);
+	}
 
 	CheckEventAutostart();
 
@@ -417,6 +445,10 @@ void Game_Event::UpdateNextMovementAction() {
 	}
 
 	CheckEventCollision();
+
+	if (!control_movement) {
+		return;
+	}
 
 	if (!page
 			|| IsPaused()
@@ -540,6 +572,12 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 			&& sy >= -offset && sy <= Player::screen_height + offset);
 
 	const auto prev_dir = GetDirection();
+	Game_Character* target = &GetPlayer();
+	if (NpcSync::ShouldUseClosestPlayerTarget(GetId())) {
+		if (Game_Character* closest = NpcSync::GetClosestPlayer(*this)) {
+			target = closest;
+		}
+	}
 
 	int dir = 0;
 	if (!in_sight) {
@@ -552,8 +590,8 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 			dir = Rand::GetRandomNumber(0, 3);
 		} else {
 			dir = towards
-				? GetDirectionToCharacter(GetPlayer())
-				: GetDirectionAwayCharacter(GetPlayer());
+				? GetDirectionToCharacter(*target)
+				: GetDirectionAwayCharacter(*target);
 		}
 	}
 

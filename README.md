@@ -82,11 +82,24 @@ game's project directory to configure per-event synchronization. Rules are
 1-based RPG Maker event IDs. Each type accepts `mode: "whitelist"` or
 `mode: "blacklist"` and an `events` array. The optional `defaults` object
 applies to all maps; entries under `maps` override only the types listed for
-that map. With no file, all events are eligible for synchronization.
+that map. With no file, events without movement side effects are eligible for
+position synchronization.
 
 Supported types are `position`, `sprite`, and `activity`. Per-client
 multiplayer settings can disable each type; movement and sprite synchronization
 are enabled by default, while activity synchronization is opt-in.
+
+Position synchronization is skipped by default for events whose movement can
+have game-side effects: pages triggered by touch/collision with commands, or
+custom/overwritten move routes that toggle switches. List event IDs in
+`position.allowSideEffects` to explicitly allow them. An event included in a
+`position` whitelist is also an explicit opt-in. Non-controlling clients still
+check event triggers; synchronization only suppresses their movement updates.
+
+Position movement is synchronized for stationary, random, and vertical events.
+Toward/away events are local by default; enable **Sync player-dependent event
+movement** in multiplayer settings to synchronize them. When enabled, those
+events target the closest confirmed player on the map.
 
 
 ## Bug reporting

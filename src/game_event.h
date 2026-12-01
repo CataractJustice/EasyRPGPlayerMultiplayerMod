@@ -102,6 +102,9 @@ public:
 	 */
 	std::optional<lcf::rpg::EventPage::Trigger> GetTrigger() const;
 
+	/** @return whether synchronized movement could trigger game-side effects */
+	bool HasMovementSideEffects() const;
+
 	/**
 	 * Gets event commands list.
 	 *

@@ -2,7 +2,9 @@
 
 #include <cstring>
 #include <charconv>
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <string>
@@ -13,9 +15,11 @@
 #include <nlohmann/json.hpp>
 
 #include "filefinder.h"
+#include "main_data.h"
 #include "game_event.h"
 #include "game_map.h"
 #include "multiplayer/connection.h"
+#include "multiplayer/multiplayercharacter.h"
 #include "multiplayer/multiplayerstate.h"
 #include "multiplayer/packets/datapacket.h"
 #include "multiplayer/settings.h"
@@ -27,11 +31,18 @@ namespace {
 	struct Rule {
 		bool whitelist = false;
 		std::set<int> events;
+		std::set<int> allow_side_effects;
 
 		bool Allows(int event_id) const
 		{
 			const bool listed = events.count(event_id) != 0;
 			return whitelist ? listed : !listed;
+		}
+
+		bool AllowsMovementSideEffects(int event_id) const
+		{
+			return allow_side_effects.count(event_id) != 0
+					|| (whitelist && events.count(event_id) != 0);
 		}
 	};
 
@@ -147,6 +158,34 @@ namespace {
 				}
 			}
 		}
+
+		if (value.contains("allowSideEffects")) {
+			if (!value["allowSideEffects"].is_array()) {
+				Output::Warning("NPC sync allowSideEffects for {} must be an array", type);
+			} else {
+				for (const auto& event : value["allowSideEffects"]) {
+					if (!event.is_number_integer()) {
+						Output::Warning("Ignoring non-integer NPC side-effect event id in {}", type);
+						continue;
+					}
+					if (event.is_number_unsigned()) {
+						const auto id = event.get<std::uint64_t>();
+						if (id == 0 || id > 65535) {
+							Output::Warning("Ignoring out-of-range NPC side-effect event id in {}", type);
+							continue;
+						}
+						rule.allow_side_effects.insert(static_cast<int>(id));
+						continue;
+					}
+					const auto id = event.get<std::int64_t>();
+					if (id <= 0 || id > 65535) {
+						Output::Warning("Ignoring out-of-range NPC side-effect event id in {}", type);
+						continue;
+					}
+					rule.allow_side_effects.insert(static_cast<int>(id));
+				}
+			}
+		}
 		return rule;
 	}
 
@@ -191,7 +230,35 @@ namespace {
 		} else if (type == "activity") {
 			setting_enabled = Settings::npcActivitySync;
 		}
-		return setting_enabled && GetRule(getCurrentMapId(), type).Allows(event_id);
+		const Rule& rule = GetRule(getCurrentMapId(), type);
+		if (!setting_enabled || !rule.Allows(event_id)) {
+			return false;
+		}
+		if (type == "position") {
+			Game_Event* event = Game_Map::GetEvent(event_id);
+			if (!event || !event->GetActivePage()) {
+				return false;
+			}
+			switch (event->GetActivePage()->move_type) {
+			case lcf::rpg::EventPage::MoveType_stationary:
+			case lcf::rpg::EventPage::MoveType_random:
+			case lcf::rpg::EventPage::MoveType_vertical:
+				break;
+			case lcf::rpg::EventPage::MoveType_toward:
+			case lcf::rpg::EventPage::MoveType_away:
+				if (!Settings::npcPlayerDependentMovementSync) {
+					return false;
+				}
+				break;
+			default:
+				return false;
+			}
+			if (event->HasMovementSideEffects()
+					&& !rule.AllowsMovementSideEffects(event_id)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	void SendIfChanged(int event_id, unsigned char type, std::vector<unsigned char> state)
@@ -452,5 +519,49 @@ namespace NpcSync {
 	bool ShouldControlEventMovement(int event_id)
 	{
 		return !IsEnabled("position", event_id) || map_owner_id == 0 || map_owner_id == client_id;
+	}
+
+	bool ShouldUseClosestPlayerTarget(int event_id)
+	{
+		return Settings::npcPlayerDependentMovementSync && IsEnabled("position", event_id);
+	}
+
+	Game_Character* GetClosestPlayer(const Game_Character& character)
+	{
+		Game_Character* closest = Main_Data::game_player.get();
+		if (!closest) {
+			return nullptr;
+		}
+
+		const int map_width = Game_Map::GetTilesX();
+		const int map_height = Game_Map::GetTilesY();
+		auto distance_squared = [&](const Game_Character& player) {
+			int dx = std::abs(character.GetX() - player.GetX());
+			int dy = std::abs(character.GetY() - player.GetY());
+			if (Game_Map::LoopHorizontal() && map_width > 0) {
+				dx %= map_width;
+				dx = std::min(dx, map_width - dx);
+			}
+			if (Game_Map::LoopVertical() && map_height > 0) {
+				dy %= map_height;
+				dy = std::min(dy, map_height - dy);
+			}
+			return static_cast<std::uint64_t>(dx) * dx
+					+ static_cast<std::uint64_t>(dy) * dy;
+		};
+
+		auto closest_distance = distance_squared(*closest);
+		for (const auto& entry : MultiplayerCharacter::characters) {
+			const auto& player = entry.second;
+			if (!player || !player->IsConfirmed()) {
+				continue;
+			}
+			const auto distance = distance_squared(*player);
+			if (distance < closest_distance) {
+				closest = player.get();
+				closest_distance = distance;
+			}
+		}
+		return closest;
 	}
 }

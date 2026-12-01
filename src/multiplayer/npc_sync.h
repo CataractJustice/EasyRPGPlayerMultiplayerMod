@@ -1,6 +1,7 @@
 #pragma once
 
 class Game_Event;
+class Game_Character;
 
 namespace NpcSync {
 	void Initialize();
@@ -9,4 +10,6 @@ namespace NpcSync {
 	void HandleDataPacket(unsigned char* data, int length);
 	void Update();
 	bool ShouldControlEventMovement(int event_id);
+	bool ShouldUseClosestPlayerTarget(int event_id);
+	Game_Character* GetClosestPlayer(const Game_Character& character);
 }

@@ -2,7 +2,8 @@
   "defaults": {
     "position": {
       "mode": "blacklist",
-      "events": []
+      "events": [],
+      "allowSideEffects": []
     },
     "sprite": {
       "mode": "blacklist",
