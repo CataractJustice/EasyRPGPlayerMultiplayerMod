@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "position": {
+      "mode": "blacklist",
+      "events": []
+    },
+    "sprite": {
+      "mode": "blacklist",
+      "events": []
+    },
+    "activity": {
+      "mode": "blacklist",
+      "events": []
+    }
+  },
+  "maps": {
+    "1": {
+      "position": {
+        "mode": "whitelist",
+        "events": [2, 5]
+      },
+      "sprite": {
+        "mode": "blacklist",
+        "events": [5]
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@
 #include "output.h"
 #include "packets/mappacket.h"
 #include "multiplayer/multiplayercharacter.h"
+#include "multiplayer/npc_sync.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -148,6 +149,7 @@ void MultiplayerStart()
 {
 	Output::Debug("Multiplayer start");
 	Settings::LoadAll();
+	NpcSync::Initialize();
 #ifdef __EMSCRIPTEN__
 	Chat_Integrated::SetEnabled(isIntegratedChatEnabled());
 #endif
@@ -158,6 +160,7 @@ void MultiplayerStart()
 
 void ChangeMap(int map) 
 {
+	NpcSync::MapChanged(map);
 	MultiplayerCharacter::ClearCharacters();
 	sendPacket(MapPacket(map));
 	setCurrentMapId(map);
@@ -169,6 +172,7 @@ void MultiplayerUpdate()
 {
 	ConnectionUpdate();
 	MultiplayerCharacter::UpdateCharacters();
+	NpcSync::Update();
 	updateOwnNametag();
 	UpdateOwnTextBubbles();
 	Chat_Integrated::update();

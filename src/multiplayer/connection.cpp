@@ -9,6 +9,7 @@
 #include "datapacketshandler.h"
 #include "init.h"
 #include "multiplayerstate.h"
+#include "npc_sync.h"
 #include "credentials.h"
 #include "chat_integrated.h"
 #ifdef __EMSCRIPTEN__
@@ -139,6 +140,7 @@ void ConnectionUpdate()
 	#else
 	unsigned short readyState = 0;
 	static bool wasConnected = false;
+	static bool sentInitialState = false;
 
 	if (emsocket != 0 &&
 		emscripten_websocket_get_ready_state(emsocket, &readyState)
@@ -152,11 +154,20 @@ void ConnectionUpdate()
 			});
 			wasConnected = true;
 			sendStateTimeoutCounter = sendStateTimeout;
+			sentInitialState = false;
 		}
-		sendStateTimeoutCounter--;
-		if(sendStateTimeoutCounter == 0) 
-		{
-			sendAllSettings();
+		if (!sentInitialState) {
+			if (sendStateTimeoutCounter > 0) {
+				sendStateTimeoutCounter--;
+			}
+			if (sendStateTimeoutCounter <= 0) {
+				if (getCurrentMapId() >= 0) {
+					ChangeMap(getCurrentMapId());
+				}
+				sendAllSettings();
+				sendConnectionNotification();
+				sentInitialState = true;
+			}
 		}
 	}
 	else 
@@ -239,6 +250,11 @@ namespace
 
 void onMessage(unsigned char* data, unsigned int byteLength)
 {
+	if(byteLength < sizeof(IncomingPacket))
+	{
+		Output::Warning("Rejected multiplayer packet with invalid header");
+		return;
+	}
 	IncomingPacket packet;
 	memcpy(&packet, data, sizeof(packet));
 	switch (packet.type)
@@ -261,6 +277,9 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 		if(!ReadRoomPacket(data, byteLength, info)) return;
 		// Someone leaving the room we already left: nobody to remove here
 		if(IsForOtherRoom(info)) return;
+		if (MultiplayerCharacter::GetPlayer(info.accountId)) {
+			ShowConnectionInfo(info.accountId, false);
+		}
 		MultiplayerCharacter::RemovePlayer(info.accountId);
 	}
 	break;
@@ -276,6 +295,35 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 	case IPacketType::id: 
 	{
 		//Multiplayer to-do: save id if it ever going to be needed.
+	}
+	break;
+
+	case IPacketType::npcowner:
+	{
+		if(byteLength != 7) return;
+		unsigned short map_id = 0;
+		unsigned int owner_id = 0;
+		memcpy(&map_id, data + 1, sizeof(map_id));
+		memcpy(&owner_id, data + 3, sizeof(owner_id));
+		NpcSync::SetMapOwner(map_id, owner_id);
+	}
+	break;
+
+	case IPacketType::npcstate:
+	{
+		if(byteLength < 9) return;
+		unsigned short map_id = 0;
+		memcpy(&map_id, data + 1, sizeof(map_id));
+		NpcSync::HandleState(map_id, data + 7, byteLength - 7);
+	}
+	break;
+
+	case IPacketType::clientid:
+	{
+		if(byteLength != 5) return;
+		unsigned int client_id = 0;
+		memcpy(&client_id, data + 1, sizeof(client_id));
+		NpcSync::SetClientId(client_id);
 	}
 	break;
 	}

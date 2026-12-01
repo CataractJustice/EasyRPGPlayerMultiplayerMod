@@ -26,3 +26,4 @@ void storeRealSprite(const std::string& sheet, int index);
 void getCustomSprite(std::string& sheet, int& index);
 
 void sendAllSettings();
+void sendConnectionNotification();

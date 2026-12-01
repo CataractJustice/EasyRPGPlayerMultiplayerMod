@@ -1,4 +1,4 @@
-#include <cstdlib>
+#include <charconv>
 #include <string>
 #include "connection.h"
 #include "packets/nametagpacket.h"
@@ -42,10 +42,18 @@ int getMapPlayerCount()
 //This is used to set multiplayer character nametag and chaches the nametag even if no character was present
 void setUserNametagById(const std::string& userId64, const std::string& username) 
 {
-	char* end = nullptr;
-	const uint64_t userId = std::strtoull(userId64.c_str(), &end, 10);
-	if (userId64.empty() || end == userId64.c_str() || *end != '\0')
-	{
+	uint64_t userId = 0;
+	const auto result = std::from_chars(
+		userId64.data(),
+		userId64.data() + userId64.size(),
+		userId
+	);
+	if (
+		userId64.empty() ||
+		result.ec != std::errc{} ||
+		result.ptr != userId64.data() + userId64.size() ||
+		userId == 0
+	) {
 		return;
 	}
 	storeUserNametag(userId, username);

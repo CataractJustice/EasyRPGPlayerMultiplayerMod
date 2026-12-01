@@ -1,4 +1,5 @@
 #include <cstring>
+#include <string>
 #include "output.h"
 #include "multiplayercharacter.h"
 #include "datapacketshandler.h"
@@ -24,6 +25,53 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
+
+namespace
+{
+	void ShowSystemMessage(const std::string& message)
+	{
+		#ifdef __EMSCRIPTEN__
+		EM_ASM({
+			window.parent.EasyRPGMultiplayer.showSystemMessage(UTF8ToString($0));
+		}, message.c_str());
+		#else
+		Chat_Integrated::showInfo(message);
+		#endif
+	}
+}
+
+void ShowConnectionInfo(uint64_t accountId, bool joined)
+{
+	if (!Settings::joinMessages || accountId == 0) {
+		return;
+	}
+
+	const std::string verb = joined ? "joined" : "left";
+	std::string cachedName;
+	if (findStoredUserNametag(accountId, cachedName) && !cachedName.empty()) {
+		ShowSystemMessage(cachedName + " " + verb + ".");
+		return;
+	}
+
+	#ifdef __EMSCRIPTEN__
+	const std::string accountIdString = std::to_string(accountId);
+	EM_ASM({
+		(async (accountId, verb) => {
+			try {
+				const user = await window.parent.EasyRPGMultiplayer.getUsernameById(accountId);
+				if (!user || !user.username || !user.id)
+					return;
+				window.easyrpgPlayer.setUserNametagById(accountId, user.username);
+				window.parent.EasyRPGMultiplayer.showSystemMessage(
+					`${user.username} ${verb}.`
+				);
+			} catch (error) {
+				console.error("Failed to load username:", error);
+			}
+		})(UTF8ToString($0), UTF8ToString($1));
+	}, accountIdString.c_str(), verb.c_str());
+	#endif
+}
 
 void HandleDataPacket(unsigned char* packetData, int byteLength) 
 {
@@ -174,6 +222,8 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	case DataPacketSlot::nametag: 
 	if(dataOwnerCharacter.get()) 
 	{
+		if(sizeof(INametagPacket) != byteLength)
+			return;
 		std::string cachedName;
 		if(findStoredUserNametag(packetHeader.ownerId, cachedName)) 
 		{
@@ -181,8 +231,6 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		}
 		else 
 		{
-			if(sizeof(INametagPacket) != byteLength)
-				return;
 			INametagPacket nametag;
 			memcpy(&nametag, packetData, sizeof(INametagPacket));
 			nametag.nametag[max_nametag_byte_length - 1] = 0;
@@ -199,52 +247,22 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 					c != '-'
 				) nametag.nametag[i] = '-';
 			}
-			dataOwnerCharacter->SetNametag(std::string(nametag.nametag, len));
+			std::string name(nametag.nametag, len);
+			dataOwnerCharacter->SetNametag(name);
+			if (packetHeader.ownerId != 0) {
+				storeUserNametag(packetHeader.ownerId, name);
+			}
 		}
 	}
 	break;
 
 	case DataPacketSlot::connectionnotification:
-	if(Settings::joinMessages == false) return;
 	{
 		if(sizeof(IConnectionNotificationPacket) != byteLength) 
 		{
 			return;
 		}
-		std::string cachedName;
-		if(findStoredUserNametag(packetHeader.ownerId, cachedName)) 
-		{
-			#ifdef __EMSCRIPTEN__
-
-			#else
-			Chat_Integrated::showInfo(cachedName + " joined.");
-			#endif
-		}
-		else 
-		{
-			#ifdef __EMSCRIPTEN__
-			std::string userIdStr = std::to_string(packetHeader.ownerId);
-			EM_ASM({
-				(async () => {
-					try {
-						const user = await window.parent.EasyRPGMultiplayer.getUsernameById(UTF8ToString($0));
-						if (!user || !user.username || !user.id)
-							return;
-						console.log(`Got connection notification from ${user.username}, [${user.id}]`);
-						//cache the nametag
-						window.easyrpgPlayer.setUserNametagById(String(user.id), user.username);
-						//send notification
-						window.parent.EasyRPGMultiplayer.showSystemMessage(`${user.username} joined.`);
-					} catch(error) 
-					{
-						console.error("Failed to load username:", error);
-					}
-				})();
-			}, userIdStr.c_str());
-			#else
-			/*TO-DO: implement*/
-			#endif
-		}
+		ShowConnectionInfo(packetHeader.ownerId, true);
 	}
 	break;
 

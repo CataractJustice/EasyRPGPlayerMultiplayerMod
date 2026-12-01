@@ -62,10 +62,6 @@ int getCurrentMapId()
 
 void sendAllSettings()
 {
-	if(currentMapId >= 0)
-	{
-		ChangeMap(currentMapId);
-	}
 	if(clientUsername.empty() == false)
 	{
 		ONametagPacket nametagPacket(clientUsername);
@@ -77,9 +73,12 @@ void sendAllSettings()
 	sendMessage((unsigned char*)&speedPacket, sizeof(speedPacket));
 	OSystemPacket systemPacket(std::string(Main_Data::game_system->GetSystemName()));
 	sendMessage((unsigned char*)&systemPacket, sizeof(systemPacket));
+}
+
+void sendConnectionNotification()
+{
 	OConnectionNotificationPacket connectNotifPacket;
 	sendMessage((unsigned char*)&connectNotifPacket, sizeof(connectNotifPacket));
-	
 }
 
 bool getShouldDisplayOwnNametag()

@@ -17,6 +17,7 @@
 
 // Headers
 #include "game_event.h"
+#include "multiplayer/npc_sync.h"
 #include "game_actor.h"
 #include "game_actors.h"
 #include "game_map.h"
@@ -400,6 +401,9 @@ bool Game_Event::Move(int dir) {
 }
 
 void Game_Event::UpdateNextMovementAction() {
+	if (!NpcSync::ShouldControlEventMovement(GetId())) {
+		return;
+	}
 	if (!page) {
 		return;
 	}

@@ -185,26 +185,24 @@ MultiplayerCharacter::MultiplayerCharacter(uint64_t id) : Game_PlayerBase(MPlaye
 	Output::Debug("New Multiplayer Character Created, id: {}.", id);
 	
 	#ifdef __EMSCRIPTEN__
-	std::string userIdStr = std::to_string(this->id);
-	EM_ASM({
-		 (async () => {
-			  try {
-					const user = await window.parent.EasyRPGMultiplayer.getUsernameById(
-						UTF8ToString($0)
-					);
+	if (this->id != 0) {
+		std::string userIdStr = std::to_string(this->id);
+		EM_ASM({
+			const accountId = UTF8ToString($0);
+			(async () => {
+				try {
+					const user = await window.parent.EasyRPGMultiplayer.getUsernameById(accountId);
 
-					console.log("Got user");
-					console.log(user);
 					if (!user || !user.username || !user.id)
-						 return;
+						return;
 
-					console.log("Calling callback");
-					window.easyrpgPlayer.setUserNametagById(String(user.id), user.username);
-			  } catch (error) {
+					window.easyrpgPlayer.setUserNametagById(accountId, user.username);
+				} catch (error) {
 					console.error("Failed to load username:", error);
-			  }
-		 })();
-	}, userIdStr.c_str());
+				}
+			})();
+		}, userIdStr.c_str());
+	}
 	#endif
 }
 

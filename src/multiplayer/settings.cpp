@@ -9,7 +9,7 @@ namespace Settings
 	bool sfxSync = true;
 	int sfxVolume = 100;
 	int sfxDistance = 10;
-	bool npcSync = false;
+	bool npcSync = true;
 	bool eventSync = false;
 	bool npcSpriteSync = true;
 	bool npcActivitySync = false;

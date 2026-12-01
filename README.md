@@ -71,6 +71,23 @@ See [BUILDING document].
 Run the `easyrpg-player` executable from a RPG Maker 2000 or 2003 game
 project folder (same place as `RPG_RT.exe`).
 
+## Multiplayer NPC synchronization
+
+The first player to enter a map controls that map's synchronized events. If
+that player leaves, control passes to the next player in the map. The server
+discards the map's NPC snapshots when its last player leaves.
+
+Copy [`NPCSync.json.example`](NPCSync.json.example) to `NPCSync.json` in the
+game's project directory to configure per-event synchronization. Rules are
+1-based RPG Maker event IDs. Each type accepts `mode: "whitelist"` or
+`mode: "blacklist"` and an `events` array. The optional `defaults` object
+applies to all maps; entries under `maps` override only the types listed for
+that map. With no file, all events are eligible for synchronization.
+
+Supported types are `position`, `sprite`, and `activity`. Per-client
+multiplayer settings can disable each type; movement and sprite synchronization
+are enabled by default, while activity synchronization is opt-in.
+
 
 ## Bug reporting
 

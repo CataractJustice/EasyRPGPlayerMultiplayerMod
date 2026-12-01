@@ -526,6 +526,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/init.h
 	src/multiplayer/datapacketshandler.h
 	src/multiplayer/datapacketshandler.cpp
+	src/multiplayer/npc_sync.h
+	src/multiplayer/npc_sync.cpp
 	src/multiplayer/multiplayercharacter.cpp
 	src/multiplayer/callbacks.cpp
 	src/multiplayer/settings.h
