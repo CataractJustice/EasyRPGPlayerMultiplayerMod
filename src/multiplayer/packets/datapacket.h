@@ -68,6 +68,7 @@ struct DataPacketSlot
 		SlotsRange(var, VAR_SLOTS), //-
 		SlotsRange(switch, SWITCH_SLOTS), //-
 		SlotsRange(event, EVENT_SLOTS), //-
+		npcsync,
 		lastSlot //
 	};
 };

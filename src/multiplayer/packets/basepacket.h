@@ -10,10 +10,7 @@ struct IPacketType
 		inmap,
 		disconnect,
 		mdata,
-		id,
-		npcowner,
-		npcstate,
-		clientid
+		id
 	};
 };
 

@@ -9,7 +9,6 @@
 #include "datapacketshandler.h"
 #include "init.h"
 #include "multiplayerstate.h"
-#include "npc_sync.h"
 #include "credentials.h"
 #include "chat_integrated.h"
 #ifdef __EMSCRIPTEN__
@@ -298,34 +297,6 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 	}
 	break;
 
-	case IPacketType::npcowner:
-	{
-		if(byteLength != 7) return;
-		unsigned short map_id = 0;
-		unsigned int owner_id = 0;
-		memcpy(&map_id, data + 1, sizeof(map_id));
-		memcpy(&owner_id, data + 3, sizeof(owner_id));
-		NpcSync::SetMapOwner(map_id, owner_id);
-	}
-	break;
-
-	case IPacketType::npcstate:
-	{
-		if(byteLength < 9) return;
-		unsigned short map_id = 0;
-		memcpy(&map_id, data + 1, sizeof(map_id));
-		NpcSync::HandleState(map_id, data + 7, byteLength - 7);
-	}
-	break;
-
-	case IPacketType::clientid:
-	{
-		if(byteLength != 5) return;
-		unsigned int client_id = 0;
-		memcpy(&client_id, data + 1, sizeof(client_id));
-		NpcSync::SetClientId(client_id);
-	}
-	break;
 	}
 }
 

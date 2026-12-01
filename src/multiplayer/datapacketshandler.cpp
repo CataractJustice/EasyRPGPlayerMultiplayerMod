@@ -20,6 +20,7 @@
 #include "packets/connectionnotification.h"
 #include "settings.h"
 #include "multiplayerstate.h"
+#include "npc_sync.h"
 #include "nametagscache.h"
 #include "chat_integrated.h"
 #ifdef __EMSCRIPTEN__
@@ -300,6 +301,10 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		#endif
 	}
 	break;
+
+	case DataPacketSlot::npcsync:
+		NpcSync::HandleDataPacket(packetData, byteLength);
+		break;
 	
 	default:
 	#ifdef MULTIPLAYER_PARTIES
