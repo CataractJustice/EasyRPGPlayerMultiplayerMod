@@ -434,9 +434,7 @@ void Game_Event::UpdateNextMovementAction() {
 	}
 
 	const bool control_movement = NpcSync::ShouldControlEventMovement(GetId());
-	if (control_movement) {
-		UpdateMoveRoute(data()->move_route_index, data()->move_route, true);
-	}
+	UpdateMoveRoute(data()->move_route_index, data()->move_route, true);
 
 	CheckEventAutostart();
 

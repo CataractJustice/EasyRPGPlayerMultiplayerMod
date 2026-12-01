@@ -102,7 +102,9 @@ Random event movement is synchronized by default. Enable **Sync stationary and
 vertical event movement** to include stationary and vertical events. Toward/away
 events are local by default; enable **Sync player-dependent event movement** to
 synchronize them. When enabled, those events target the closest confirmed
-player on the map.
+player on the map. Position packets are sent when an event starts moving to a
+new tile; each client animates the step locally. Incoming movement is applied
+only when the event's movement type is enabled on that client.
 
 
 ## Bug reporting

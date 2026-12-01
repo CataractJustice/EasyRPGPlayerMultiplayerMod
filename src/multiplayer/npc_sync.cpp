@@ -51,6 +51,7 @@ namespace {
 	std::map<int, std::map<std::string, Rule>> map_rules;
 	std::map<std::pair<int, unsigned char>, std::vector<unsigned char>> last_sent;
 	std::map<std::pair<int, unsigned char>, std::vector<unsigned char>> received_states;
+	std::map<int, std::pair<int, int>> last_positions;
 	unsigned int client_id = 0;
 	unsigned int map_owner_id = 0;
 	bool claim_requested = false;
@@ -289,24 +290,50 @@ namespace {
 
 		switch (state[3]) {
 		case state_position: {
-			if (state.size() != 17) {
+			if (state.size() != 15) {
 				break;
 			}
 			const unsigned int direction = state[8];
 			const unsigned int facing = state[9];
 			const unsigned int jumping = state[10];
-			const unsigned int remaining = ReadU16(state.data() + 11);
-			if (direction > 7 || facing > 3 || jumping > 1 || remaining > SCREEN_TILE_SIZE) {
+			const unsigned int x = ReadU16(state.data() + 4);
+			const unsigned int y = ReadU16(state.data() + 6);
+			if (direction > 7 || facing > 3 || jumping > 1) {
 				break;
 			}
-			event.SetX(ReadU16(state.data() + 4));
-			event.SetY(ReadU16(state.data() + 6));
 			event.SetDirection(direction);
 			event.SetFacing(facing);
-			event.SetJumping(jumping != 0);
-			event.SetRemainingStep(remaining);
-			event.SetBeginJumpX(ReadU16(state.data() + 13));
-			event.SetBeginJumpY(ReadU16(state.data() + 15));
+			if (jumping) {
+				if (event.GetX() != static_cast<int>(x) || event.GetY() != static_cast<int>(y) ||
+						!event.IsJumping()) {
+					event.SetBeginJumpX(ReadU16(state.data() + 11));
+					event.SetBeginJumpY(ReadU16(state.data() + 13));
+					event.SetX(x);
+					event.SetY(y);
+					event.SetJumping(true);
+					event.SetRemainingStep(SCREEN_TILE_SIZE);
+				}
+			} else if (event.GetX() != static_cast<int>(x) || event.GetY() != static_cast<int>(y)) {
+				int dx = static_cast<int>(x) - event.GetX();
+				int dy = static_cast<int>(y) - event.GetY();
+				if (Game_Map::LoopHorizontal()) {
+					const int width = Game_Map::GetTilesX();
+					if (dx > width / 2) dx -= width;
+					else if (dx < -width / 2) dx += width;
+				}
+				if (Game_Map::LoopVertical()) {
+					const int height = Game_Map::GetTilesY();
+					if (dy > height / 2) dy -= height;
+					else if (dy < -height / 2) dy += height;
+				}
+				const bool adjacent = dx == Game_Character::GetDxFromDirection(direction)
+						&& dy == Game_Character::GetDyFromDirection(direction);
+				event.SetX(x);
+				event.SetY(y);
+				event.SetJumping(false);
+				event.SetRemainingStep(adjacent ? SCREEN_TILE_SIZE : 0);
+			}
+			last_positions[event_id] = {static_cast<int>(x), static_cast<int>(y)};
 			return true;
 		}
 		case state_sprite: {
@@ -398,6 +425,7 @@ namespace NpcSync {
 		release_requested = false;
 		last_sent.clear();
 		received_states.clear();
+		last_positions.clear();
 	}
 
 	void SetClientId(unsigned int id)
@@ -480,6 +508,11 @@ namespace NpcSync {
 		if (event_id == 0 || state_type > state_activity) {
 			return;
 		}
+		if (state_type == state_position &&
+				(payload_length != 15 || payload[8] > 7 || payload[9] > 3 || payload[10] > 1)) {
+			Output::Warning("Rejected malformed NPC position packet for event {}", event_id);
+			return;
+		}
 		const std::string& type = StateName(state_type);
 		Initialize();
 		if (!GetRule(getCurrentMapId(), type).Allows(event_id)) {
@@ -487,12 +520,24 @@ namespace NpcSync {
 		}
 		const auto key = std::make_pair(event_id, state_type);
 		std::vector<unsigned char> state(payload, payload + payload_length);
-		received_states[key] = state;
-		if (!IsEnabled(type, event_id)) {
+		Game_Event* event = Game_Map::GetEvent(event_id);
+		if (state_type == state_position) {
+			if (!event) {
+				received_states[key] = std::move(state);
+			} else if (!IsEnabled(type, event_id)) {
+				received_states.erase(key);
+			} else if ((event->IsMoving() || event->IsJumping()) &&
+					(event->GetX() != static_cast<int>(ReadU16(payload + 4)) ||
+					event->GetY() != static_cast<int>(ReadU16(payload + 6)))) {
+				received_states[key] = std::move(state);
+			} else {
+				received_states.erase(key);
+				ApplyState(*event, event_id, state);
+			}
 			return;
 		}
-		Game_Event* event = Game_Map::GetEvent(event_id);
-		if (event && !ApplyState(*event, event_id, state)) {
+		received_states[key] = state;
+		if (event && IsEnabled(type, event_id) && !ApplyState(*event, event_id, state)) {
 			received_states.erase(key);
 		}
 	}
@@ -509,20 +554,44 @@ namespace NpcSync {
 			RelinquishControl();
 			return;
 		}
-		if (client_id == 0 || map_owner_id != client_id) {
-			for (const auto& entry : received_states) {
-				Game_Event* event = Game_Map::GetEvent(entry.first.first);
-				const std::string& type = StateName(entry.first.second);
-				if (event && IsEnabled(type, entry.first.first)) {
-					ApplyState(*event, entry.first.first, entry.second);
-				}
+		const bool controlling = client_id != 0 && map_owner_id == client_id;
+		for (auto it = received_states.begin(); it != received_states.end();) {
+			Game_Event* event = Game_Map::GetEvent(it->first.first);
+			if (!event) {
+				++it;
+				continue;
 			}
-			return;
+			const std::string& type = StateName(it->first.second);
+			if (!IsEnabled(type, it->first.first)) {
+				it = received_states.erase(it);
+				continue;
+			}
+			if (it->first.second == state_position) {
+				const unsigned int x = ReadU16(it->second.data() + 4);
+				const unsigned int y = ReadU16(it->second.data() + 6);
+				if ((event->IsMoving() || event->IsJumping()) &&
+						(event->GetX() != static_cast<int>(x) || event->GetY() != static_cast<int>(y))) {
+					++it;
+					continue;
+				}
+				ApplyState(*event, it->first.first, it->second);
+				it = received_states.erase(it);
+			} else {
+				ApplyState(*event, it->first.first, it->second);
+				++it;
+			}
 		}
 
+		std::set<int> active_events;
 		for (auto& event : Game_Map::GetEvents()) {
 			const int event_id = event.GetId();
-			if (IsEnabled("position", event_id)) {
+			active_events.insert(event_id);
+			const std::pair<int, int> position{event.GetX(), event.GetY()};
+			const auto previous = last_positions.find(event_id);
+			const bool new_tile = previous != last_positions.end() && previous->second != position;
+			last_positions[event_id] = position;
+			if (controlling && new_tile && (event.IsMoving() || event.IsJumping())
+					&& IsEnabled("position", event_id)) {
 				std::vector<unsigned char> state{message_state};
 				AppendU16(state, event_id);
 				state.push_back(state_position);
@@ -531,12 +600,11 @@ namespace NpcSync {
 				state.push_back(event.GetDirection());
 				state.push_back(event.GetFacing());
 				state.push_back(event.IsJumping() ? 1 : 0);
-				AppendU16(state, event.GetRemainingStep());
 				AppendU16(state, event.GetBeginJumpX());
 				AppendU16(state, event.GetBeginJumpY());
-				SendIfChanged(event_id, state_position, std::move(state));
+				SendDataPacket(state);
 			}
-			if (IsEnabled("sprite", event_id)) {
+			if (controlling && IsEnabled("sprite", event_id)) {
 				const std::string name = event.GetSpriteName();
 				if (name.size() <= 128) {
 					std::vector<unsigned char> state{message_state};
@@ -550,12 +618,19 @@ namespace NpcSync {
 					SendIfChanged(event_id, state_sprite, std::move(state));
 				}
 			}
-			if (IsEnabled("activity", event_id)) {
+			if (controlling && IsEnabled("activity", event_id)) {
 				std::vector<unsigned char> state{message_state};
 				AppendU16(state, event_id);
 				state.push_back(state_activity);
 				state.push_back(event.IsActive() ? 1 : 0);
 				SendIfChanged(event_id, state_activity, std::move(state));
+			}
+		}
+		for (auto it = last_positions.begin(); it != last_positions.end();) {
+			if (!active_events.count(it->first)) {
+				it = last_positions.erase(it);
+			} else {
+				++it;
 			}
 		}
 	}
