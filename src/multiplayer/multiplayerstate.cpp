@@ -158,9 +158,15 @@ void setCustomSprite(const std::string& sheet, int index)
 	{
 		storeRealSprite(Main_Data::game_player->GetSpriteName(), Main_Data::game_player->GetSpriteIndex());
 	}
+	// Apply the sprite while no custom sprite is marked as active. Game_Character::SetSpriteGraphic
+	// treats every change made while one is active as the game changing the real sprite and
+	// stores it as the real one: that overwrote the real sprite with the custom one, so
+	// "Remove selection" brought the custom sprite back until the game changed the sprite.
+	customSpriteSheet = "";
+	customSpriteIndex = -1;
+	Main_Data::game_player->SetSpriteGraphic(sheet, index);
 	customSpriteSheet = sheet;
 	customSpriteIndex = index;
-	Main_Data::game_player->SetSpriteGraphic(customSpriteSheet, customSpriteIndex);
 }
 void restoreRealSprite()
 {
