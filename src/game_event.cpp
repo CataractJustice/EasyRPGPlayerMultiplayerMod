@@ -590,7 +590,7 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 	}
 
 	int dir = 0;
-	if (!in_sight) {
+	if (!in_sight && !NpcSync::ShouldUseClosestPlayerTarget(GetId())) {
 		dir = Rand::GetRandomNumber(0, 3);
 	} else {
 		int draw = Rand::GetRandomNumber(0, 9);
