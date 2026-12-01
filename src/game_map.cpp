@@ -31,6 +31,7 @@
 #include "game_battle.h"
 #include "game_battler.h"
 #include "game_map.h"
+#include "game_event.h"
 #include "game_interpreter_map.h"
 #include "game_switches.h"
 #include "game_player.h"
@@ -61,6 +62,8 @@
 //Multiplayer
 #include "multiplayer/init.h"
 #include "multiplayer/multiplayercharacter.h"
+#include "multiplayer/npc_sync.h"
+#include "multiplayer/settings.h"
 
 namespace {
 	// Intended bad value, Game_Map::Init sets them correctly
@@ -726,8 +729,10 @@ static int GetPassableMask(int old_x, int old_y, int new_x, int new_y) {
 	return bit;
 }
 
-static bool WouldCollide(const Game_Character& self, const Game_Character& other, bool self_conflict) {
-	if (self.GetThrough() || other.GetThrough()) {
+static bool WouldCollide(
+		const Game_Character& self, const Game_Character& other, bool self_conflict,
+		bool collide_through_other = false) {
+	if (self.GetThrough() || (other.GetThrough() && !collide_through_other)) {
 		return false;
 	}
 
@@ -766,7 +771,9 @@ static void MakeWayUpdate(Game_Event& other) {
 }
 
 template <typename T>
-static bool CheckWayTestCollideEvent(int x, int y, const Game_Character& self, T& other, bool self_conflict) {
+static bool CheckWayTestCollideEvent(
+		int x, int y, const Game_Character& self, T& other, bool self_conflict,
+		bool collide_through_other = false) {
 	if (&self == &other) {
 		return false;
 	}
@@ -775,7 +782,7 @@ static bool CheckWayTestCollideEvent(int x, int y, const Game_Character& self, T
 		return false;
 	}
 
-	return WouldCollide(self, other, self_conflict);
+	return WouldCollide(self, other, self_conflict, collide_through_other);
 }
 
 template <typename T>
@@ -918,6 +925,32 @@ bool Game_Map::CheckOrMakeWayEx(const Game_Character& self,
 				return false;
 			}
 		}
+
+		int synchronized_event_id = 0;
+		if (self.GetType() == Game_Character::Event) {
+			const auto& event = static_cast<const Game_Event&>(self);
+			if (NpcSync::IsEventSyncEnabled(event.GetId())) {
+				synchronized_event_id = event.GetId();
+			}
+		}
+		if ((self.GetType() == Game_Character::Player && Settings::playerCollision)
+				|| synchronized_event_id != 0) {
+			for (const auto& entry : MultiplayerCharacter::characters) {
+				const auto& other = entry.second;
+				if (!other || !other->IsConfirmed()) {
+					continue;
+				}
+				if (self.GetType() == Game_Character::Player
+						? Settings::playerCollision
+						: NpcSync::ClientWantsEventSync(synchronized_event_id, entry.first)) {
+					if (CheckWayTestCollideEvent(
+								to_x, to_y, self, *other, self_conflict, true)) {
+						return false;
+					}
+				}
+			}
+		}
+
 		for (auto vid: { Game_Vehicle::Boat, Game_Vehicle::Ship}) {
 			auto& other = vehicles[vid - 1];
 			if (other.IsInCurrentMap()) {

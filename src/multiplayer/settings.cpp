@@ -7,6 +7,7 @@
 namespace Settings
 {
 	bool sfxSync = true;
+	bool playerCollision = false;
 	int sfxVolume = 100;
 	int sfxDistance = 10;
 	bool npcSync = true;
@@ -89,6 +90,7 @@ namespace Settings
 	const std::vector<SettingItem>& GetItems() {
 		static const std::vector<SettingItem> items = {
 			{ "SFX sync", "Lets you hear sound effects that other players produce", SettingType::Switch, &sfxSync },
+			{ "Player collision", "Prevents your player from moving through other players", SettingType::Switch, &playerCollision },
 			{ "SFX distance", "Maximum distance at which you can hear players", SettingType::Range, nullptr, &sfxDistance, 4, 32, 1 },
 			{ "SFX volume", "Volume of the sound effects that other players produce", SettingType::Range, nullptr, &sfxVolume, 0, 100, 2 },
 			{ "Event movement synchronisation", "Lets you and other players see NPCs at same positions", SettingType::Switch, &npcSync },

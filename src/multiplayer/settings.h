@@ -10,6 +10,7 @@
 namespace Settings
 {
 	extern bool sfxSync;
+	extern bool playerCollision;
 	extern int sfxVolume;
 	extern int sfxDistance;
 	extern bool npcSync;

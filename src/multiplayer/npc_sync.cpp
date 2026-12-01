@@ -56,6 +56,8 @@ namespace {
 	std::map<int, unsigned int> position_owners;
 	std::map<int, unsigned int> metadata_owners;
 	std::map<int, unsigned char> last_capabilities;
+	std::map<std::pair<int, unsigned int>, std::uint64_t> event_sync_requests;
+	std::map<int, bool> last_event_sync_requests;
 	struct MovementIntent {
 		std::uint64_t owner_id;
 		unsigned int client_id;
@@ -73,7 +75,8 @@ namespace {
 		message_state = 2,
 		message_availability = 3,
 		message_event_capabilities = 4,
-		message_event_movement = 5
+		message_event_movement = 5,
+		message_event_sync_request = 6
 	};
 
 	enum ControlChannel : unsigned char {
@@ -455,12 +458,14 @@ namespace NpcSync {
 		position_owners.clear();
 		metadata_owners.clear();
 		last_capabilities.clear();
+		last_event_sync_requests.clear();
 		last_movement_modes.clear();
 		last_availability = -1;
 		last_sent.clear();
 		received_states.clear();
 		last_positions.clear();
 		movement_intents.clear();
+		event_sync_requests.clear();
 	}
 
 	void SetClientId(unsigned int id)
@@ -468,6 +473,7 @@ namespace NpcSync {
 		client_id = id;
 		last_availability = -1;
 		last_capabilities.clear();
+		last_event_sync_requests.clear();
 		last_movement_modes.clear();
 		last_sent.clear();
 	}
@@ -482,6 +488,7 @@ namespace NpcSync {
 			last_availability = value;
 		}
 		last_capabilities.clear();
+		last_event_sync_requests.clear();
 		last_movement_modes.clear();
 	}
 
@@ -530,6 +537,25 @@ namespace NpcSync {
 					movement_client_id,
 					movement == 1
 				};
+			}
+			return;
+		}
+
+		if (payload[0] == message_event_sync_request) {
+			if (payload_length != 8) {
+				return;
+			}
+			const int event_id = static_cast<int>(ReadU16(payload + 1));
+			const unsigned int request_client_id = ReadU32(payload + 3);
+			const unsigned char wants_sync = payload[7];
+			if (event_id == 0 || request_client_id == 0 || wants_sync > 1) {
+				return;
+			}
+			const auto key = std::make_pair(event_id, request_client_id);
+			if (wants_sync == 0) {
+				event_sync_requests.erase(key);
+			} else {
+				event_sync_requests[key] = header.ownerId;
 			}
 			return;
 		}
@@ -604,6 +630,7 @@ namespace NpcSync {
 			}
 			if (!available) {
 				last_capabilities.clear();
+				last_event_sync_requests.clear();
 				last_movement_modes.clear();
 			}
 		}
@@ -657,6 +684,18 @@ namespace NpcSync {
 					SendDataPacket(report);
 				}
 				last_capabilities[event_id] = capabilities;
+
+				const bool wants_event_sync = IsEnabled("position", event_id);
+				const auto previous_event_sync = last_event_sync_requests.find(event_id);
+				if (wants_event_sync || (previous_event_sync != last_event_sync_requests.end()
+						&& previous_event_sync->second != wants_event_sync)) {
+					std::vector<unsigned char> report{message_event_sync_request};
+					AppendU16(report, event_id);
+					AppendU32(report, client_id);
+					report.push_back(wants_event_sync ? 1 : 0);
+					SendDataPacket(report);
+				}
+				last_event_sync_requests[event_id] = wants_event_sync;
 
 				unsigned char movement = 0;
 				if (Settings::npcPlayerDependentMovementSync && IsEnabled("position", event_id)) {
@@ -737,6 +776,13 @@ namespace NpcSync {
 				++it;
 			}
 		}
+		for (auto it = last_event_sync_requests.begin(); it != last_event_sync_requests.end();) {
+			if (!active_events.count(it->first)) {
+				it = last_event_sync_requests.erase(it);
+			} else {
+				++it;
+			}
+		}
 		for (auto it = last_movement_modes.begin(); it != last_movement_modes.end();) {
 			if (!active_events.count(it->first)) {
 				it = last_movement_modes.erase(it);
@@ -761,6 +807,21 @@ namespace NpcSync {
 	bool ShouldUseClosestPlayerTarget(int event_id)
 	{
 		return Settings::npcPlayerDependentMovementSync && IsEnabled("position", event_id);
+	}
+
+	bool IsEventSyncEnabled(int event_id)
+	{
+		return IsEnabled("position", event_id);
+	}
+
+	bool ClientWantsEventSync(int event_id, std::uint64_t player_id)
+	{
+		for (const auto& request : event_sync_requests) {
+			if (request.first.first == event_id && request.second == player_id) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	Game_Character* GetClosestPlayerMovementTarget(

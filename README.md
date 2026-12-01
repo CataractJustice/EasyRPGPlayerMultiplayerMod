@@ -109,6 +109,11 @@ when the event's movement type is enabled on that client. Event control is
 distributed across available players; opening a menu releases the player's
 assignments, which are rebalanced when they return to the map.
 
+Synchronized events collide with confirmed multiplayer players who have
+enabled synchronization for that specific event. Player-to-player collision
+is separately controlled by the **Player collision** setting and is off by
+default.
+
 
 ## Bug reporting
 
