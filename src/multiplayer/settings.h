@@ -13,6 +13,7 @@ namespace Settings
 	extern int sfxVolume;
 	extern int sfxDistance;
 	extern bool npcSync;
+	extern bool npcStationaryVerticalMovementSync;
 	extern bool npcPlayerDependentMovementSync;
 	extern bool eventSync;
 	extern bool npcSpriteSync;

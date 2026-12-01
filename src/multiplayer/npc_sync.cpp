@@ -53,12 +53,16 @@ namespace {
 	std::map<std::pair<int, unsigned char>, std::vector<unsigned char>> received_states;
 	unsigned int client_id = 0;
 	unsigned int map_owner_id = 0;
+	bool claim_requested = false;
+	bool release_requested = false;
 	int rules_loaded = 0;
 
 	enum MessageType : unsigned char {
 		message_owner = 0,
 		message_client_id = 1,
-		message_state = 2
+		message_state = 2,
+		message_release = 3,
+		message_claim = 4
 	};
 
 	enum StateType : unsigned char {
@@ -240,9 +244,13 @@ namespace {
 				return false;
 			}
 			switch (event->GetActivePage()->move_type) {
-			case lcf::rpg::EventPage::MoveType_stationary:
 			case lcf::rpg::EventPage::MoveType_random:
+				break;
+			case lcf::rpg::EventPage::MoveType_stationary:
 			case lcf::rpg::EventPage::MoveType_vertical:
+				if (!Settings::npcStationaryVerticalMovementSync) {
+					return false;
+				}
 				break;
 			case lcf::rpg::EventPage::MoveType_toward:
 			case lcf::rpg::EventPage::MoveType_away:
@@ -386,6 +394,8 @@ namespace NpcSync {
 			return;
 		}
 		map_owner_id = 0;
+		claim_requested = false;
+		release_requested = false;
 		last_sent.clear();
 		received_states.clear();
 	}
@@ -393,7 +403,27 @@ namespace NpcSync {
 	void SetClientId(unsigned int id)
 	{
 		client_id = id;
+		claim_requested = false;
+		release_requested = false;
 		last_sent.clear();
+	}
+
+	void RequestControl()
+	{
+		if (!Settings::npcSync || client_id == 0 || map_owner_id != 0 || claim_requested) {
+			return;
+		}
+		claim_requested = true;
+		SendDataPacket({message_claim});
+	}
+
+	void RelinquishControl()
+	{
+		if (client_id == 0 || map_owner_id != client_id || release_requested) {
+			return;
+		}
+		release_requested = true;
+		SendDataPacket({message_release});
 	}
 
 	void HandleDataPacket(unsigned char* data, int length)
@@ -429,8 +459,15 @@ namespace NpcSync {
 			const unsigned int owner_id = ReadU32(payload + 1);
 			const bool became_owner = owner_id != 0 && owner_id == client_id && map_owner_id != owner_id;
 			map_owner_id = owner_id;
+			claim_requested = false;
+			release_requested = false;
 			if (became_owner) {
 				last_sent.clear();
+			}
+			if (owner_id == client_id && !Settings::npcSync) {
+				RelinquishControl();
+			} else if (owner_id == 0 && Settings::npcSync) {
+				RequestControl();
 			}
 			return;
 		}
@@ -463,6 +500,13 @@ namespace NpcSync {
 	void Update()
 	{
 		if (getCurrentMapId() <= 0) {
+			return;
+		}
+		if (release_requested) {
+			return;
+		}
+		if (map_owner_id == client_id && client_id != 0 && !Settings::npcSync) {
+			RelinquishControl();
 			return;
 		}
 		if (client_id == 0 || map_owner_id != client_id) {

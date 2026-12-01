@@ -86,8 +86,10 @@ that map. With no file, events without movement side effects are eligible for
 position synchronization.
 
 Supported types are `position`, `sprite`, and `activity`. Per-client
-multiplayer settings can disable each type; movement and sprite synchronization
-are enabled by default, while activity synchronization is opt-in.
+multiplayer settings can disable each type; random movement and sprite
+synchronization are enabled by default, while activity synchronization is
+opt-in. Stationary/vertical and player-dependent movement have separate
+opt-in settings.
 
 Position synchronization is skipped by default for events whose movement can
 have game-side effects: pages triggered by touch/collision with commands, or
@@ -96,10 +98,11 @@ custom/overwritten move routes that toggle switches. List event IDs in
 `position` whitelist is also an explicit opt-in. Non-controlling clients still
 check event triggers; synchronization only suppresses their movement updates.
 
-Position movement is synchronized for stationary, random, and vertical events.
-Toward/away events are local by default; enable **Sync player-dependent event
-movement** in multiplayer settings to synchronize them. When enabled, those
-events target the closest confirmed player on the map.
+Random event movement is synchronized by default. Enable **Sync stationary and
+vertical event movement** to include stationary and vertical events. Toward/away
+events are local by default; enable **Sync player-dependent event movement** to
+synchronize them. When enabled, those events target the closest confirmed
+player on the map.
 
 
 ## Bug reporting
