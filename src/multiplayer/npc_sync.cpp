@@ -24,6 +24,7 @@
 #include "multiplayer/packets/datapacket.h"
 #include "multiplayer/settings.h"
 #include "output.h"
+#include "scene.h"
 
 namespace {
 	using Json = nlohmann::json;
@@ -52,18 +53,24 @@ namespace {
 	std::map<std::pair<int, unsigned char>, std::vector<unsigned char>> last_sent;
 	std::map<std::pair<int, unsigned char>, std::vector<unsigned char>> received_states;
 	std::map<int, std::pair<int, int>> last_positions;
+	std::map<int, unsigned int> position_owners;
+	std::map<int, unsigned int> metadata_owners;
+	std::map<int, unsigned char> last_capabilities;
 	unsigned int client_id = 0;
-	unsigned int map_owner_id = 0;
-	bool claim_requested = false;
-	bool release_requested = false;
+	int last_availability = -1;
 	int rules_loaded = 0;
 
 	enum MessageType : unsigned char {
-		message_owner = 0,
+		message_event_owner = 0,
 		message_client_id = 1,
 		message_state = 2,
-		message_release = 3,
-		message_claim = 4
+		message_availability = 3,
+		message_event_capabilities = 4
+	};
+
+	enum ControlChannel : unsigned char {
+		control_position = 0,
+		control_metadata = 1
 	};
 
 	enum StateType : unsigned char {
@@ -71,6 +78,17 @@ namespace {
 		state_sprite = 1,
 		state_activity = 2
 	};
+
+	bool IsActiveMapScene()
+	{
+		return getCurrentMapId() > 0 && Scene::instance && Scene::instance->type == Scene::Map;
+	}
+
+	unsigned int GetControlOwner(const std::map<int, unsigned int>& owners, int event_id)
+	{
+		auto owner = owners.find(event_id);
+		return owner == owners.end() ? 0 : owner->second;
+	}
 
 	unsigned int ReadU16(const unsigned char* data)
 	{
@@ -420,9 +438,10 @@ namespace NpcSync {
 		if (map_id == getCurrentMapId()) {
 			return;
 		}
-		map_owner_id = 0;
-		claim_requested = false;
-		release_requested = false;
+		position_owners.clear();
+		metadata_owners.clear();
+		last_capabilities.clear();
+		last_availability = -1;
 		last_sent.clear();
 		received_states.clear();
 		last_positions.clear();
@@ -431,27 +450,21 @@ namespace NpcSync {
 	void SetClientId(unsigned int id)
 	{
 		client_id = id;
-		claim_requested = false;
-		release_requested = false;
+		last_availability = -1;
+		last_capabilities.clear();
 		last_sent.clear();
 	}
 
-	void RequestControl()
+	void SetAvailability(bool available)
 	{
-		if (!Settings::npcSync || client_id == 0 || map_owner_id != 0 || claim_requested) {
-			return;
+		const int value = available ? 1 : 0;
+		if (client_id == 0) {
+			last_availability = -1;
+		} else if (last_availability != value) {
+			SendDataPacket({message_availability, static_cast<unsigned char>(value)});
+			last_availability = value;
 		}
-		claim_requested = true;
-		SendDataPacket({message_claim});
-	}
-
-	void RelinquishControl()
-	{
-		if (client_id == 0 || map_owner_id != client_id || release_requested) {
-			return;
-		}
-		release_requested = true;
-		SendDataPacket({message_release});
+		last_capabilities.clear();
 	}
 
 	void HandleDataPacket(unsigned char* data, int length)
@@ -480,22 +493,16 @@ namespace NpcSync {
 			return;
 		}
 
-		if (payload[0] == message_owner) {
-			if (payload_length != 5) {
+		if (payload[0] == message_event_owner) {
+			if (payload_length != 8 || ReadU16(payload + 1) == 0 || payload[3] > control_metadata) {
 				return;
 			}
-			const unsigned int owner_id = ReadU32(payload + 1);
-			const bool became_owner = owner_id != 0 && owner_id == client_id && map_owner_id != owner_id;
-			map_owner_id = owner_id;
-			claim_requested = false;
-			release_requested = false;
-			if (became_owner) {
+			const int event_id = static_cast<int>(ReadU16(payload + 1));
+			const unsigned int owner_id = ReadU32(payload + 4);
+			auto& owners = payload[3] == control_position ? position_owners : metadata_owners;
+			owners[event_id] = owner_id;
+			if (owner_id == client_id) {
 				last_sent.clear();
-			}
-			if (owner_id == client_id && !Settings::npcSync) {
-				RelinquishControl();
-			} else if (owner_id == 0 && Settings::npcSync) {
-				RequestControl();
 			}
 			return;
 		}
@@ -547,14 +554,18 @@ namespace NpcSync {
 		if (getCurrentMapId() <= 0) {
 			return;
 		}
-		if (release_requested) {
-			return;
+		const bool available = IsActiveMapScene();
+		if (client_id != 0) {
+			const int availability = available ? 1 : 0;
+			if (last_availability != availability) {
+				SendDataPacket({message_availability, static_cast<unsigned char>(availability)});
+				last_availability = availability;
+			}
+			if (!available) {
+				last_capabilities.clear();
+			}
 		}
-		if (map_owner_id == client_id && client_id != 0 && !Settings::npcSync) {
-			RelinquishControl();
-			return;
-		}
-		const bool controlling = client_id != 0 && map_owner_id == client_id;
+
 		for (auto it = received_states.begin(); it != received_states.end();) {
 			Game_Event* event = Game_Map::GetEvent(it->first.first);
 			if (!event) {
@@ -586,11 +597,35 @@ namespace NpcSync {
 		for (auto& event : Game_Map::GetEvents()) {
 			const int event_id = event.GetId();
 			active_events.insert(event_id);
+			if (available && client_id != 0) {
+				unsigned char capabilities = 0;
+				if (IsEnabled("position", event_id)) {
+					capabilities |= 1;
+				}
+				if (IsEnabled("sprite", event_id) || IsEnabled("activity", event_id)) {
+					capabilities |= 2;
+				}
+				const auto previous_capabilities = last_capabilities.find(event_id);
+				if (previous_capabilities == last_capabilities.end()
+						? capabilities != 0
+						: previous_capabilities->second != capabilities) {
+					std::vector<unsigned char> report{message_event_capabilities};
+					AppendU16(report, event_id);
+					report.push_back(capabilities);
+					SendDataPacket(report);
+				}
+				last_capabilities[event_id] = capabilities;
+			}
+
 			const std::pair<int, int> position{event.GetX(), event.GetY()};
 			const auto previous = last_positions.find(event_id);
 			const bool new_tile = previous != last_positions.end() && previous->second != position;
 			last_positions[event_id] = position;
-			if (controlling && new_tile && (event.IsMoving() || event.IsJumping())
+			const bool controls_position = client_id != 0
+					&& GetControlOwner(position_owners, event_id) == client_id;
+			const bool controls_metadata = client_id != 0
+					&& GetControlOwner(metadata_owners, event_id) == client_id;
+			if (controls_position && new_tile && (event.IsMoving() || event.IsJumping())
 					&& IsEnabled("position", event_id)) {
 				std::vector<unsigned char> state{message_state};
 				AppendU16(state, event_id);
@@ -604,7 +639,7 @@ namespace NpcSync {
 				AppendU16(state, event.GetBeginJumpY());
 				SendDataPacket(state);
 			}
-			if (controlling && IsEnabled("sprite", event_id)) {
+			if (controls_metadata && IsEnabled("sprite", event_id)) {
 				const std::string name = event.GetSpriteName();
 				if (name.size() <= 128) {
 					std::vector<unsigned char> state{message_state};
@@ -618,7 +653,7 @@ namespace NpcSync {
 					SendIfChanged(event_id, state_sprite, std::move(state));
 				}
 			}
-			if (controlling && IsEnabled("activity", event_id)) {
+			if (controls_metadata && IsEnabled("activity", event_id)) {
 				std::vector<unsigned char> state{message_state};
 				AppendU16(state, event_id);
 				state.push_back(state_activity);
@@ -633,11 +668,25 @@ namespace NpcSync {
 				++it;
 			}
 		}
+		for (auto it = last_capabilities.begin(); it != last_capabilities.end();) {
+			if (!active_events.count(it->first)) {
+				it = last_capabilities.erase(it);
+			} else {
+				++it;
+			}
+		}
 	}
 
 	bool ShouldControlEventMovement(int event_id)
 	{
-		return !IsEnabled("position", event_id) || map_owner_id == 0 || map_owner_id == client_id;
+		if (!IsActiveMapScene()) {
+			return false;
+		}
+		if (!IsEnabled("position", event_id)) {
+			return true;
+		}
+		const unsigned int owner_id = GetControlOwner(position_owners, event_id);
+		return owner_id == 0 || client_id == 0 || owner_id == client_id;
 	}
 
 	bool ShouldUseClosestPlayerTarget(int event_id)

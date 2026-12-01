@@ -1,5 +1,4 @@
 #include "settings.h"
-#include "npc_sync.h"
 #include <algorithm>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -119,13 +118,6 @@ namespace Settings
 			if (item.boolTarget) {
 				*item.boolTarget = !*item.boolTarget;
 				SaveSetting(item.name, (int)*item.boolTarget);
-				if (item.boolTarget == &npcSync) {
-					if (npcSync) {
-						NpcSync::RequestControl();
-					} else {
-						NpcSync::RelinquishControl();
-					}
-				}
 			}
 			return ActionResult::Handled;
 		case SettingType::Range: {

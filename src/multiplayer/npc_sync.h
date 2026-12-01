@@ -7,8 +7,7 @@ namespace NpcSync {
 	void Initialize();
 	void MapChanged(int map_id);
 	void SetClientId(unsigned int client_id);
-	void RequestControl();
-	void RelinquishControl();
+	void SetAvailability(bool available);
 	void HandleDataPacket(unsigned char* data, int length);
 	void Update();
 	bool ShouldControlEventMovement(int event_id);

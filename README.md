@@ -104,7 +104,9 @@ events are local by default; enable **Sync player-dependent event movement** to
 synchronize them. When enabled, those events target the closest confirmed
 player on the map. Position packets are sent when an event starts moving to a
 new tile; each client animates the step locally. Incoming movement is applied
-only when the event's movement type is enabled on that client.
+only when the event's movement type is enabled on that client. Event control
+is distributed across available players; opening a menu releases the player's
+assignments, which are rebalanced when they return to the map.
 
 
 ## Bug reporting

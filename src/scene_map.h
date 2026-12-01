@@ -41,6 +41,7 @@ public:
 	void Start() override;
 	void StartFromSave(int from_save_id);
 	void Continue(SceneType prev_scene) override;
+	void Suspend(SceneType next_scene) override;
 	void vUpdate() override;
 	void TransitionIn(SceneType prev_scene) override;
 	void TransitionOut(SceneType next_scene) override;

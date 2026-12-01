@@ -22,6 +22,7 @@
 #include "scene_settings.h"
 #include "main_data.h"
 #include "game_map.h"
+#include "multiplayer/npc_sync.h"
 #include "game_message.h"
 #include "game_party.h"
 #include "game_player.h"
@@ -126,6 +127,7 @@ void Scene_Map::Start2(MapUpdateAsyncContext actx) {
 }
 
 void Scene_Map::Continue(SceneType prev_scene) {
+	NpcSync::SetAvailability(true);
 	Game_Message::SetWindow(message_window.get());
 
 	if (prev_scene == Scene::Battle) {
@@ -145,6 +147,11 @@ void Scene_Map::Continue(SceneType prev_scene) {
 	}
 
 	UpdateGraphics();
+}
+
+void Scene_Map::Suspend(SceneType next_scene) {
+	NpcSync::SetAvailability(false);
+	Scene::Suspend(next_scene);
 }
 
 void Scene_Map::UpdateGraphics() {
