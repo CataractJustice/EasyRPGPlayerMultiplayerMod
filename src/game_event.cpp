@@ -49,6 +49,8 @@ Game_Event::Game_Event(int map_id, const lcf::rpg::Event* event) :
 	SetY(event->y);
 
 	RefreshPage();
+
+	NpcSync::registerEvent(event->ID);
 }
 
 void Game_Event::SanitizeData() {
@@ -319,16 +321,17 @@ std::optional<lcf::rpg::EventPage::Trigger> Game_Event::GetTrigger() const {
 	return std::nullopt;
 }
 
-bool Game_Event::HasMovementSideEffects() const {
+bool Game_Event::ShouldSync() const 
+{
 	if (!page) {
-		return false;
+		return true;
 	}
 
 	const auto trigger = GetTrigger();
 	if ((trigger == lcf::rpg::EventPage::Trigger_touched
 			|| trigger == lcf::rpg::EventPage::Trigger_collision)
 			&& !page->event_commands.empty()) {
-		return true;
+		return false;
 	}
 
 	const auto has_switch_commands = [](const lcf::rpg::MoveRoute& route) {
@@ -342,9 +345,13 @@ bool Game_Event::HasMovementSideEffects() const {
 		return false;
 	};
 
-	return (page->move_type == lcf::rpg::EventPage::MoveType_custom
-				&& has_switch_commands(page->move_route))
-			|| (IsMoveRouteOverwritten() && has_switch_commands(data()->move_route));
+	return 
+	((page->move_type == lcf::rpg::EventPage::MoveType_random) ||
+	(page->move_type == lcf::rpg::EventPage::MoveType_away) ||
+	(page->move_type == lcf::rpg::EventPage::MoveType_toward)) &&
+	Settings::npcSync && !IsMoveRouteOverwritten() &&
+	!has_switch_commands(data()->move_route) &&
+	!has_switch_commands(page->move_route);
 }
 
 
@@ -485,19 +492,49 @@ void Game_Event::SetMaxStopCountForRandom() {
 	SetMaxStopCount(st);
 }
 
-void Game_Event::MoveTypeRandom() {
-	if(Settings::npcSync)
+void Game_Event::MoveTypeMultiplayer() 
+{
+	uint16_t x16, y16;
+	if(!NpcSync::getEventPosition(GetId(), x16, y16)) return;
+	int nextX = static_cast<int>(x16);
+	int nextY = static_cast<int>(y16);
+	int deltaX = nextX - GetX();
+	int deltaY = nextY - GetY();
+	if(Game_Map::LoopHorizontal()) 
 	{
-		const bool control_movement = NpcSync::ShouldControlEventMovement(GetId());
-		if(!control_movement) {
-			return;
-		}
+		const int width = Game_Map::GetTilesX();
+		deltaX = ((deltaX + width / 2) % width + width) % width - width / 2;
 	}
-	bool towards = false;
-	if (NpcSync::GetClosestPlayerMovementTarget(GetId(), *this, towards)) {
-		MoveTypeTowardsOrAwayPlayer(towards);
+	if(Game_Map::LoopVertical()) 
+	{
+		const int height = Game_Map::GetTilesY();
+		deltaY = ((deltaY + height / 2) % height + height) % height - height / 2;
+	}
+	if(std::abs(deltaX) > 1 || std::abs(deltaY) > 1) 
+	{
+		SetX(nextX);
+		SetY(nextY);
+	}
+	else 
+	{
+		const int directions[3][3] = 
+		{
+			{Direction::UpLeft, 	Direction::Up, 		Direction::UpRight		},
+			{Direction::Left, 		-1, 				Direction::Right		},
+			{Direction::DownLeft,	Direction::Down, 	Direction::DownRight	}
+		};
+		const int direction = directions[deltaY + 1][deltaX + 1];
+		if(direction != -1) Move(direction);
+	}
+}
+
+void Game_Event::MoveTypeRandom() {
+	if(Settings::npcSync && !NpcSync::isEventMovementControlledByThisClient(GetId()))
+	{
+		MoveTypeMultiplayer();
 		return;
 	}
+
 	int draw = Rand::GetRandomNumber(0, 9);
 
 	const auto prev_dir = GetDirection();
@@ -528,6 +565,11 @@ void Game_Event::MoveTypeRandom() {
 	}
 
 	SetMaxStopCountForRandom();
+
+	if(Settings::npcSync && NpcSync::isEventMovementControlledByThisClient(GetId())) 
+	{
+		NpcSync::sendEventPosition(GetId(), GetX(), GetY());
+	}
 }
 
 void Game_Event::MoveTypeCycle(int default_dir) {
@@ -570,6 +612,12 @@ void Game_Event::MoveTypeCycleUpDown() {
 }
 
 void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
+	if(Settings::npcSync && Settings::npcPlayerDependentMovementSync && !NpcSync::isEventMovementControlledByThisClient(GetId())) 
+	{
+		MoveTypeMultiplayer();
+		return;
+	}
+
 	int sx = GetScreenX();
 	int sy = GetScreenY();
 
@@ -580,17 +628,9 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 
 	const auto prev_dir = GetDirection();
 	Game_Character* target = &GetPlayer();
-	if (Game_Character* movement_target =
-			NpcSync::GetClosestPlayerMovementTarget(GetId(), *this, towards)) {
-		target = movement_target;
-	} else if (NpcSync::ShouldUseClosestPlayerTarget(GetId())) {
-		if (Game_Character* closest = NpcSync::GetClosestPlayer(*this)) {
-			target = closest;
-		}
-	}
 
 	int dir = 0;
-	if (!in_sight && !NpcSync::ShouldUseClosestPlayerTarget(GetId())) {
+	if (!in_sight) {
 		dir = Rand::GetRandomNumber(0, 3);
 	} else {
 		int draw = Rand::GetRandomNumber(0, 9);
@@ -619,6 +659,10 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 	}
 
 	SetMaxStopCountForStep();
+	if(Settings::npcSync && Settings::npcPlayerDependentMovementSync && NpcSync::isEventMovementControlledByThisClient(GetId())) 
+	{
+		NpcSync::sendEventPosition(GetId(), GetX(), GetY());
+	}
 }
 
 void Game_Event::MoveTypeTowardsPlayer() {

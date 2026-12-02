@@ -71,50 +71,6 @@ See [BUILDING document].
 Run the `easyrpg-player` executable from a RPG Maker 2000 or 2003 game
 project folder (same place as `RPG_RT.exe`).
 
-## Multiplayer NPC synchronization
-
-The first player to enter a map controls that map's synchronized events. If
-that player leaves, control passes to the next player in the map. The server
-discards the map's NPC snapshots when its last player leaves.
-
-Copy [`NPCSync.json.example`](NPCSync.json.example) to `NPCSync.json` in the
-game's project directory to configure per-event synchronization. Rules are
-1-based RPG Maker event IDs. Each type accepts `mode: "whitelist"` or
-`mode: "blacklist"` and an `events` array. The optional `defaults` object
-applies to all maps; entries under `maps` override only the types listed for
-that map. With no file, events without movement side effects are eligible for
-position synchronization.
-
-Supported types are `position`, `sprite`, and `activity`. Per-client
-multiplayer settings can disable each type; random movement and sprite
-synchronization are enabled by default, while activity synchronization is
-opt-in. Stationary/vertical and player-dependent movement have separate
-opt-in settings.
-
-Position synchronization is skipped by default for events whose movement can
-have game-side effects: pages triggered by touch/collision with commands, or
-custom/overwritten move routes that toggle switches. List event IDs in
-`position.allowSideEffects` to explicitly allow them. An event included in a
-`position` whitelist is also an explicit opt-in. Non-controlling clients still
-check event triggers; synchronization only suppresses their movement updates.
-
-Random event movement is synchronized by default. Enable **Sync stationary and
-vertical event movement** to include stationary and vertical events. Toward/away
-events are local by default; enable **Sync player-dependent event movement** to
-synchronize them. The movement controller chooses the closest confirmed
-player whose event page uses toward/away movement and follows that player's
-movement mode. Position packets are sent when an event starts moving to a new
-tile; each client animates the step locally. Incoming movement is applied only
-when the event's movement type is enabled on that client. Event control is
-distributed across available players; opening a menu releases the player's
-assignments, which are rebalanced when they return to the map.
-
-Synchronized events collide with confirmed multiplayer players who have
-enabled synchronization for that specific event. Player-to-player collision
-is separately controlled by the **Player collision** setting and is off by
-default.
-
-
 ## Bug reporting
 
 Available options:

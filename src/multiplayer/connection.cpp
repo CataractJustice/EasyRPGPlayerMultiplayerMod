@@ -251,7 +251,7 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 {
 	if(byteLength < sizeof(IncomingPacket))
 	{
-		Output::Warning("Rejected multiplayer packet with invalid header");
+		Output::Debug("Rejected multiplayer packet with invalid header");
 		return;
 	}
 	IncomingPacket packet;
@@ -286,7 +286,6 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 	case IPacketType::mdata:
 	{
 		if(sizeof(IDataPacket) > byteLength) return;
-		Output::Debug("Data packet received");
 		HandleDataPacket(data, byteLength);
 	}
 	break;

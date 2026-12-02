@@ -149,7 +149,6 @@ void MultiplayerStart()
 {
 	Output::Debug("Multiplayer start");
 	Settings::LoadAll();
-	NpcSync::Initialize();
 #ifdef __EMSCRIPTEN__
 	Chat_Integrated::SetEnabled(isIntegratedChatEnabled());
 #endif
@@ -160,7 +159,6 @@ void MultiplayerStart()
 
 void ChangeMap(int map) 
 {
-	NpcSync::MapChanged(map);
 	MultiplayerCharacter::ClearCharacters();
 	sendPacket(MapPacket(map));
 	setCurrentMapId(map);
@@ -172,7 +170,7 @@ void MultiplayerUpdate()
 {
 	ConnectionUpdate();
 	MultiplayerCharacter::UpdateCharacters();
-	NpcSync::Update();
+	NpcSync::update();
 	updateOwnNametag();
 	UpdateOwnTextBubbles();
 	Chat_Integrated::update();

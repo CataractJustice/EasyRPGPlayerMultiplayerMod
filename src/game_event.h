@@ -103,7 +103,7 @@ public:
 	std::optional<lcf::rpg::EventPage::Trigger> GetTrigger() const;
 
 	/** @return whether synchronized movement could trigger game-side effects */
-	bool HasMovementSideEffects() const;
+	bool ShouldSync() const;
 
 	/**
 	 * Gets event commands list.
@@ -183,6 +183,11 @@ private:
 	 */
 	void MoveTypeRandom();
 
+	/**
+	 * Moves with multiplayer synchronisation
+	 */
+	void MoveTypeMultiplayer();
+	
 	/**
 	 * Cycles between moving in default_dir and its opposite.
 	 * Tries to move in the event's movement direction, or

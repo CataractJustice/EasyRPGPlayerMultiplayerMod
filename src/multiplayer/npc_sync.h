@@ -1,21 +1,51 @@
 #pragma once
 #include <cstdint>
+#include <utility>
 
+class MultiplayerCharacter;
 class Game_Event;
-class Game_Character;
 
 namespace NpcSync {
-	void Initialize();
-	void MapChanged(int map_id);
-	void SetClientId(unsigned int client_id);
-	void SetAvailability(bool available);
-	void HandleDataPacket(unsigned char* data, int length);
-	void Update();
-	bool ShouldControlEventMovement(int event_id);
-	bool ShouldUseClosestPlayerTarget(int event_id);
-	bool IsEventSyncEnabled(int event_id);
-	bool ClientWantsEventSync(int event_id, std::uint64_t player_id);
-	Game_Character* GetClosestPlayerMovementTarget(
-		int event_id, const Game_Character& character, bool& towards);
-	Game_Character* GetClosestPlayer(const Game_Character& character);
+	// Registers an event with the NPC sync system. This should be called when an event is created or loaded.
+	// Sends a request to the server to take control of the event's movement.
+	void registerEvent(uint16_t eventId);
+	// Unregisters an event from the NPC sync system. This should be called when an event is deleted or unloaded.
+	// Sends a request to the server to release control of the event's movement.
+	void unregisterEvent(uint16_t eventId);
+	// Checks if the current client has control over the movement of the specified event.
+	// Returns true if the current client controls the movement of the event, false otherwise.
+	bool isEventMovementControlledByThisClient(uint16_t eventId);
+	// Sets whether the current client should control the movement of the specified event.
+	void setEventMovementControl(uint16_t eventId, bool control);
+	// Releases control of all events owned by the current client.
+	// This should be called when client opens a menu. Dissconect/Map change control is handled by the server.
+	void releaseAllEventControl();
+	// Request control for all registered events.
+	// This should be called when client closes a menu.
+	// This sends requests for each registered event.
+	// Server will allocate control equally among all clients that request control for the same event.
+	void requestAllEventControl();
+	// Clear all registered events and controlled events. This should be called when the client disconnects or changes maps.
+	void clearAllEvents();
+
+	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY);
+	
+	void update();
+
+	MultiplayerCharacter* closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut);
+
+	// Network helpers 
+	void sendPacketEventToMoveTowardsClientPlayer(uint16_t eventId);
+	void sendPacketEventToMoveAwayFromClientPlayer(uint16_t eventId);
+	void sendPacketEventToMoveRandomly(uint16_t eventId);
+	void sendEventOwnershipRequest(uint16_t eventId);
+	void sendEventOwnershipRelease(uint16_t eventId);
+	void sendEventOwnershipReleaseAll();
+	void sendEventPosition(uint16_t eventId, int x, int y);
+	void handleEventOwnershipReleasePacket(uint16_t eventId);
+	void handleEventOwnershipPacket(uint16_t eventId);
+	void handlePacketEventToMoveTowardsClientPlayer(uint16_t eventId, uint64_t playerId);
+	void handlePacketEventToMoveAwayFromClientPlayer(uint16_t eventId, uint64_t playerId);
+	void handlePacketEventToMoveRandomly(uint16_t eventId, uint64_t playerId);
+	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y);
 }

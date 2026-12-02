@@ -3,7 +3,7 @@
 
 OActorInfoPacket::OActorInfoPacket(Game_Actor* actor, int partyIndex) 
 {
-	this->slot = DataPacketSlot::actorinfo0 + partyIndex;
+	this->slot = 0;
 	this->flags = DataPacketFlag::saveForPlayer | DataPacketFlag::broadcastForMap;
 
 	this->battlerAnimation = actor->GetBattleAnimationId();

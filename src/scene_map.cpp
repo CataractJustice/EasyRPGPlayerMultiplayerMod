@@ -127,7 +127,7 @@ void Scene_Map::Start2(MapUpdateAsyncContext actx) {
 }
 
 void Scene_Map::Continue(SceneType prev_scene) {
-	NpcSync::SetAvailability(true);
+	NpcSync::requestAllEventControl();
 	Game_Message::SetWindow(message_window.get());
 
 	if (prev_scene == Scene::Battle) {
@@ -150,7 +150,7 @@ void Scene_Map::Continue(SceneType prev_scene) {
 }
 
 void Scene_Map::Suspend(SceneType next_scene) {
-	NpcSync::SetAvailability(false);
+	NpcSync::releaseAllEventControl();
 	Scene::Suspend(next_scene);
 }
 

@@ -518,6 +518,21 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/chatmsgpacket.cpp
 	src/multiplayer/packets/connectionnotification.cpp
 	src/multiplayer/packets/connectionnotification.h
+	src/multiplayer/packets/npcsync/eventownershippacket.h
+	src/multiplayer/packets/npcsync/eventownershipreleaseallpacket.h
+	src/multiplayer/packets/npcsync/eventownershipreleaseallpacket.cpp
+	src/multiplayer/packets/npcsync/eventownershipreleasepacket.h
+	src/multiplayer/packets/npcsync/eventownershipreleasepacket.cpp
+	src/multiplayer/packets/npcsync/eventownershiprequestpacket.h
+	src/multiplayer/packets/npcsync/eventownershiprequestpacket.cpp
+	src/multiplayer/packets/npcsync/eventpositionpacket.h
+	src/multiplayer/packets/npcsync/eventpositionpacket.cpp
+	src/multiplayer/packets/npcsync/eventwalkawaypacket.h
+	src/multiplayer/packets/npcsync/eventwalkawaypacket.cpp
+	src/multiplayer/packets/npcsync/eventwalkrandompacket.h
+	src/multiplayer/packets/npcsync/eventwalkrandompacket.cpp
+	src/multiplayer/packets/npcsync/eventwalkawaypacket.h
+	src/multiplayer/packets/npcsync/eventwalkawaypacket.cpp
 	src/multiplayer/connection.h
 	src/multiplayer/init.cpp
 	src/multiplayer/credentials.h

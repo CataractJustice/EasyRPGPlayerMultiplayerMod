@@ -925,26 +925,25 @@ bool Game_Map::CheckOrMakeWayEx(const Game_Character& self,
 				return false;
 			}
 		}
-
+		//Multiplayer collisions
+		//Event and player collisiom with other players
 		int synchronized_event_id = 0;
-		if (self.GetType() == Game_Character::Event) {
+		if (self.GetType() == Game_Character::Event) 
+		{
 			const auto& event = static_cast<const Game_Event&>(self);
-			if (NpcSync::IsEventSyncEnabled(event.GetId())) {
-				synchronized_event_id = event.GetId();
-			}
+			if(event.ShouldSync()) synchronized_event_id = event.GetId();
 		}
-		if ((self.GetType() == Game_Character::Player && Settings::playerCollision)
-				|| synchronized_event_id != 0) {
+		if ((self.GetType() == Game_Character::Player && Settings::playerCollision) || synchronized_event_id != 0) {
 			for (const auto& entry : MultiplayerCharacter::characters) {
 				const auto& other = entry.second;
-				if (!other || !other->IsConfirmed()) {
+				if (!other || !other->IsConfirmed()) 
+				{
 					continue;
 				}
-				if (self.GetType() == Game_Character::Player
-						? Settings::playerCollision
-						: NpcSync::ClientWantsEventSync(synchronized_event_id, entry.first)) {
-					if (CheckWayTestCollideEvent(
-								to_x, to_y, self, *other, self_conflict, true)) {
+				if (self.GetType() == Game_Character::Player ? Settings::playerCollision : Settings::npcSync) 
+				{
+					if (CheckWayTestCollideEvent(to_x, to_y, self, *other, self_conflict, true)) 
+					{
 						return false;
 					}
 				}

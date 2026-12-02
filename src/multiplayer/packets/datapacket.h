@@ -63,12 +63,15 @@ struct DataPacketSlot
 		active,//-
 		battlestart,//-
 		connectionnotification,
-		SlotsRange(actorinfo, ACTOR_SLOTS),
-		SlotsRange(pic, PIC_SLOTS), //-
-		SlotsRange(var, VAR_SLOTS), //-
-		SlotsRange(switch, SWITCH_SLOTS), //-
-		SlotsRange(event, EVENT_SLOTS), //-
-		npcsync,
+		eventwalk,//Send new event position.
+		eventwalkaway,//Send event intent to walk away from player.
+		eventwalktowards,//Send event intent to walk towards player.
+		eventwalkrandom,//Send event intent to walk randomly.
+		eventsprite,//Send new event sprite.
+		eventownershiprequest,//Send request to server to own an event.
+		eventownership,//Send notification to client that they now own an event.
+		eventownershiprelease, //Send notification to client that client no longer owns an event, or request to release ownership.
+		eventownershipreleaseall, //Send notification to client that client no longer owns any events, or request to release all ownerships.
 		lastSlot //
 	};
 };

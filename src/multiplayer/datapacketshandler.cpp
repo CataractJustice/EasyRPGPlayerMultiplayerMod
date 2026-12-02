@@ -18,6 +18,12 @@
 #include "packets/actorinfopacket.h"
 #include "packets/nametagpacket.h"
 #include "packets/connectionnotification.h"
+#include "packets/npcsync/eventownershipreleasepacket.h"
+#include "packets/npcsync/eventwalktowardspacket.h"
+#include "packets/npcsync/eventwalkawaypacket.h"
+#include "packets/npcsync/eventwalkrandompacket.h"
+#include "packets/npcsync/eventownershippacket.h"
+#include "packets/npcsync/eventpositionpacket.h"
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "npc_sync.h"
@@ -78,7 +84,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 {
 	if(sizeof(IDataPacket) > byteLength)
 	{
-		Output::Warning("Rejected packet due to size mismatch");
+		Output::Debug("Rejected packet due to size mismatch");
 		return;
 	}
 	IDataPacket packetHeader;
@@ -93,12 +99,12 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		packetHeader.scope == DataPacketScope::direct;
 	if(!roomIndependent && packetHeader.mapId != getCurrentMapId())
 	{
-		Output::Warning("Rejected map scope packet due to map id mismatch");
+		Output::Debug("Rejected map scope packet due to map id mismatch");
 		return;
 	}
 	if(packetHeader.slot >= DataPacketSlot::lastSlot) 
 	{
-		Output::Warning("Received data with unknown slot {} with owner id {}", packetHeader.slot, packetHeader.ownerId);
+		Output::Debug("Received data with unknown slot {} with owner id {}", packetHeader.slot, packetHeader.ownerId);
 	}
 	std::shared_ptr<MultiplayerCharacter> dataOwnerCharacter = MultiplayerCharacter::GetPlayer(packetHeader.ownerId);
 	// Room data from a player proves they are in this room (see MultiplayerCharacter::Confirm)
@@ -301,11 +307,61 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		#endif
 	}
 	break;
-
-	case DataPacketSlot::npcsync:
-		NpcSync::HandleDataPacket(packetData, byteLength);
-		break;
-	
+	case DataPacketSlot::eventownership:
+	{
+		if(sizeof(IEventOwnershipPacket) != byteLength)
+			return;
+		IEventOwnershipPacket ownership;
+		memcpy(&ownership, packetData, sizeof(IEventOwnershipPacket));
+		NpcSync::handleEventOwnershipPacket(ownership.eventId);
+	}
+	break;
+	case DataPacketSlot::eventownershiprelease:
+	{
+		if(sizeof(IEventOwnershipPacket) != byteLength)
+			return;
+		IEventOwnershipPacket ownership;
+		memcpy(&ownership, packetData, sizeof(IEventOwnershipPacket));
+		NpcSync::handleEventOwnershipReleasePacket(ownership.eventId);
+	}
+	break;
+	case DataPacketSlot::eventwalkaway:
+	{
+		if(sizeof(IEventWalkAwayPacket) != byteLength)
+			return;
+		IEventWalkAwayPacket walkaway;
+		memcpy(&walkaway, packetData, sizeof(IEventWalkAwayPacket));
+		NpcSync::handlePacketEventToMoveAwayFromClientPlayer(walkaway.eventId, packetHeader.ownerId);
+	}
+	break;
+	case DataPacketSlot::eventwalktowards:
+	{
+		if(sizeof(IEventWalkTowardsPacket) != byteLength)
+			return;
+		IEventWalkTowardsPacket walktowards;
+		memcpy(&walktowards, packetData, sizeof(IEventWalkTowardsPacket));
+		NpcSync::handlePacketEventToMoveTowardsClientPlayer(walktowards.eventId, packetHeader.ownerId);
+	}
+	break;
+	case DataPacketSlot::eventwalkrandom:
+	{
+		if(sizeof(IEventWalkRandomlyPacket) != byteLength)
+			return;
+		IEventWalkRandomlyPacket walkrandom;
+		memcpy(&walkrandom, packetData, sizeof(IEventWalkRandomlyPacket));
+		NpcSync::handlePacketEventToMoveRandomly(walkrandom.eventId, packetHeader.ownerId);
+	}
+	break;
+	case DataPacketSlot::eventwalk:
+	{
+		Output::Debug("Received movement.");
+		if(sizeof(IEventPositionPacket) != byteLength)
+			return;
+		IEventPositionPacket pos;
+		memcpy(&pos, packetData, sizeof(IEventPositionPacket));
+		NpcSync::handlePacketEventMovement(pos.eventId, pos.x, pos.y);
+		Output::Debug("Received movement confirmed.");
+	}
 	default:
 	#ifdef MULTIPLAYER_PARTIES
 		if(dataOwnerCharacter.get()) 
