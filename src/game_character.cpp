@@ -227,14 +227,34 @@ void Game_Character::UpdateAnimation() {
 
 int previousFlashUpdateTimeLeft = 0;
 void Game_Character::UpdateFlash() {
+	static int lastR = -1;
+	static int lastG = -1;
+	static int lastB = -1;
+	static int lastP = -1;
+	static int lastF = -1;
 	if(GetType() == Player) 
 	{
 		if(data()->flash_time_left < previousFlashUpdateTimeLeft) 
 		{
-			//"stop flash" packet
 			sendPacket(OFlashPacket(0,0,0,0,0));
 		}
 		previousFlashUpdateTimeLeft = data()->flash_time_left;
+		if(
+			lastF != data()->flash_time_left || 
+			lastR != data()->flash_red || 
+			lastG != data()->flash_green || 
+			lastB != data()->flash_blue || 
+			lastP != data()->flash_current_level
+		) 
+		{
+			sendPacket(OFlashPacket(data()->flash_red, data()->flash_green, data()->flash_blue, data()->flash_current_level, data()->flash_time_left));
+		}
+
+		lastF = data()->flash_time_left;
+		lastR = data()->flash_red;
+		lastG = data()->flash_green;
+		lastB = data()->flash_blue;
+		lastP = data()->flash_current_level;
 	}
 	Flash::Update(data()->flash_current_level, data()->flash_time_left);
 }
@@ -1181,25 +1201,11 @@ int Game_Character::GetBushDepth() const {
 }
 
 void Game_Character::Flash(int r, int g, int b, int power, int frames) {
-	static int lastR = 0;
-	static int lastG = 0;
-	static int lastB = 0;
-	static int lastP = 0;
 	data()->flash_red = r;
 	data()->flash_green = g;
 	data()->flash_blue = b;
 	data()->flash_current_level = power;
 	data()->flash_time_left = frames;
-	if(GetType() == Player && (previousFlashUpdateTimeLeft != frames || lastR != r || lastG != g || lastB != b || lastP != power)) 
-		sendPacket(OFlashPacket(r, g, b, power, frames));
-
-	if(GetType() == Player) 
-	{
-		lastR = r;
-		lastG = g;
-		lastB = b;
-		lastP = power;
-	}
 }
 
 // Gets Character
