@@ -34,6 +34,8 @@ namespace NpcSync {
 
 	std::shared_ptr<MultiplayerCharacter> closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut);
 
+	void setEventMoveType(uint16_t eventId, int moveType);
+
 	// Network helpers 
 	void sendPacketEventToMoveTowardsClientPlayer(uint16_t eventId);
 	void sendPacketEventToMoveAwayFromClientPlayer(uint16_t eventId);
@@ -44,8 +46,8 @@ namespace NpcSync {
 	void sendEventPosition(uint16_t eventId, int x, int y);
 	void handleEventOwnershipReleasePacket(uint16_t eventId);
 	void handleEventOwnershipPacket(uint16_t eventId);
-	void handlePacketEventToMoveTowardsClientPlayer(uint16_t eventId, uint64_t playerId);
-	void handlePacketEventToMoveAwayFromClientPlayer(uint16_t eventId, uint64_t playerId);
+	void handlePacketEventToMoveTowardsPlayer(uint16_t eventId, uint64_t playerId);
+	void handlePacketEventToMoveAwayFromPlayer(uint16_t eventId, uint64_t playerId);
 	void handlePacketEventToMoveRandomly(uint16_t eventId, uint64_t playerId);
 	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y);
 }

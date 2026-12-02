@@ -484,6 +484,7 @@ void Game_Event::UpdateNextMovementAction() {
 		UpdateMoveRoute(data()->original_move_route_index, page->move_route, false);
 		break;
 	}
+	NpcSync::setEventMoveType(GetId(), page->move_type);
 }
 
 void Game_Event::SetMaxStopCountForRandom() {
@@ -541,6 +542,7 @@ void Game_Event::MoveTypeRandom() {
 	if(targetMPCharacter) 
 	{
 		MoveTypeTowardsOrAwayPlayer(towards);
+		return;
 	}
 
 	int draw = Rand::GetRandomNumber(0, 9);

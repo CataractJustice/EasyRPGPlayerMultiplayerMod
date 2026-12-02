@@ -18,6 +18,7 @@ namespace NpcSync {
 
 	std::unordered_set<uint16_t> registeredEvents;
 	std::unordered_set<uint16_t> controlledEvents;
+	std::unordered_map<uint16_t, int> currentMoveTypes;
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveAwayFrom; 
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveTowards;
 	std::unordered_map<uint16_t, std::pair<int16_t, int16_t>> eventPositions;
@@ -39,6 +40,7 @@ namespace NpcSync {
 	{
 		registeredEvents.erase(eventId);
 		controlledEvents.erase(eventId);
+		currentMoveTypes.erase(eventId);
 		sendEventOwnershipRelease(eventId);
 	}
 	bool isEventMovementControlledByThisClient(uint16_t eventId) 
@@ -73,6 +75,35 @@ namespace NpcSync {
 	{
 		registeredEvents.clear();
 		controlledEvents.clear();
+		eventPositions.clear();
+		currentMoveTypes.clear();
+		eventsPlayersToMoveAwayFrom.clear();
+		eventsPlayersToMoveTowards.clear();
+	}
+
+	void setEventMoveType(uint16_t eventId, int moveType) 
+	{
+		auto it = currentMoveTypes.find(eventId);
+		
+		if (it != currentMoveTypes.end() && it->second == moveType)
+			return;
+
+		currentMoveTypes[eventId] = moveType;
+
+		switch(moveType) 
+		{
+			case lcf::rpg::EventPage::MoveType_random:
+				sendPacketEventToMoveRandomly(eventId);
+			break;
+			case lcf::rpg::EventPage::MoveType_toward:
+				sendPacketEventToMoveTowardsClientPlayer(eventId);
+			break;
+			case lcf::rpg::EventPage::MoveType_away:
+				sendPacketEventToMoveAwayFromClientPlayer(eventId);
+			break;
+			default:
+			break;
+		}
 	}
 
 	std::shared_ptr<MultiplayerCharacter> closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut) 
@@ -121,12 +152,12 @@ namespace NpcSync {
 	{
 		controlledEvents.insert(eventId);
 	}
-	void handlePacketEventToMoveTowardsClientPlayer(uint16_t eventId, uint64_t playerId) 
+	void handlePacketEventToMoveTowardsPlayer(uint16_t eventId, uint64_t playerId) 
 	{
 		eventsPlayersToMoveTowards[eventId].insert(playerId);
 		eventsPlayersToMoveAwayFrom[eventId].erase(playerId);
 	}
-	void handlePacketEventToMoveAwayFromClientPlayer(uint16_t eventId, uint64_t playerId) 
+	void handlePacketEventToMoveAwayFromPlayer(uint16_t eventId, uint64_t playerId) 
 	{
 		eventsPlayersToMoveAwayFrom[eventId].insert(playerId);
 		eventsPlayersToMoveTowards[eventId].erase(playerId);

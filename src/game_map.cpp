@@ -145,6 +145,7 @@ void Game_Map::Dispose() {
 	panorama = {};
 	//Multiplayer mod:
 	MultiplayerCharacter::OnMapDispose();
+	NpcSync::clearAllEvents();
 	//
 }
 

@@ -331,7 +331,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			return;
 		IEventWalkAwayPacket walkaway;
 		memcpy(&walkaway, packetData, sizeof(IEventWalkAwayPacket));
-		NpcSync::handlePacketEventToMoveAwayFromClientPlayer(walkaway.eventId, packetHeader.ownerId);
+		NpcSync::handlePacketEventToMoveAwayFromPlayer(walkaway.eventId, packetHeader.ownerId);
 	}
 	break;
 	case DataPacketSlot::eventwalktowards:
@@ -340,7 +340,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			return;
 		IEventWalkTowardsPacket walktowards;
 		memcpy(&walktowards, packetData, sizeof(IEventWalkTowardsPacket));
-		NpcSync::handlePacketEventToMoveTowardsClientPlayer(walktowards.eventId, packetHeader.ownerId);
+		NpcSync::handlePacketEventToMoveTowardsPlayer(walktowards.eventId, packetHeader.ownerId);
 	}
 	break;
 	case DataPacketSlot::eventwalkrandom:
