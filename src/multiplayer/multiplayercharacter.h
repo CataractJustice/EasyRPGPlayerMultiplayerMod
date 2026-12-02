@@ -29,12 +29,6 @@ private:
 
 	void OnSystemGraphicReady(FileRequestResult* result);
 
-	// Older servers announce players with "in map"/"connect" packets that don't
-	// say which room they are for, so one for the room we just left could
-	// create a character in the new room. Such a player never sends data for our
-	// current room: a character from such a packet is only shown once data for
-	// the current room has arrived. Newer servers name the room in the packet,
-	// those characters start confirmed.
 	bool confirmed = false;
 
 public:
@@ -50,7 +44,7 @@ public:
 	~MultiplayerCharacter() override;
 
 	// confirmed: the player is known to be in the current room (see `confirmed`)
-	static void MakeCharacter(uint64_t id, bool confirmed = false);
+	static void MakeCharacter(uint64_t id);
 
 	void MultiplayerMove(int x, int y);
 

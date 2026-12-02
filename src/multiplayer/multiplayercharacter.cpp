@@ -254,11 +254,10 @@ void MultiplayerCharacter::SetNametag(const std::string& newnametag)
 	}
 }
 
-void MultiplayerCharacter::MakeCharacter(uint64_t id, bool confirmed)
+void MultiplayerCharacter::MakeCharacter(uint64_t id)
 {
 	characters[id] = std::make_shared<MultiplayerCharacter>(id);
-	if(confirmed)
-		characters[id]->Confirm();
+	characters[id]->Confirm();
 }
 
 void MultiplayerCharacter::UpdateCharacters() 

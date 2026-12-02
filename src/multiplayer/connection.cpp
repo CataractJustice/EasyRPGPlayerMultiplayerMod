@@ -1,7 +1,12 @@
 #include <iostream>
+#include <cstring>
+#include <vector>
+#include <limits>
+#include <utility>
 #include "connection.h"
 #include "output.h"
 #include "packets/basepacket.h"
+#include "packets/datapacket.h"
 #include "multiplayercharacter.h"
 #include "packets/connectpacket.h"
 #include "packets/inmappacket.h"
@@ -43,6 +48,228 @@ std::mutex packetQLock;
 
 Credentials g_credentials;
 
+namespace
+{
+	constexpr unsigned int batchingFrames = 6;
+	constexpr size_t maxBatchBytes = 1024 * 1024;
+	constexpr size_t maxBatchRecords = 0xffff;
+
+	struct PendingDataPacket
+	{
+		unsigned char flags;
+		unsigned short slot;
+		std::vector<unsigned char> payload;
+	};
+
+	std::vector<PendingDataPacket> pendingDataPackets;
+	unsigned int batchingFrameCounter = 0;
+
+	unsigned short ReadUint16LE(const unsigned char* data)
+	{
+		return static_cast<unsigned short>(data[0] | (static_cast<unsigned short>(data[1]) << 8));
+	}
+
+	unsigned int ReadUint32LE(const unsigned char* data)
+	{
+		return static_cast<unsigned int>(data[0])
+			| (static_cast<unsigned int>(data[1]) << 8)
+			| (static_cast<unsigned int>(data[2]) << 16)
+			| (static_cast<unsigned int>(data[3]) << 24);
+	}
+
+	uint64_t ReadUint64LE(const unsigned char* data)
+	{
+		uint64_t value = 0;
+		for (unsigned int i = 0; i < 8; ++i) {
+			value |= static_cast<uint64_t>(data[i]) << (i * 8);
+		}
+		return value;
+	}
+
+	void SendRawMessage(unsigned char* data, unsigned int byteLength)
+	{
+		#ifdef __EMSCRIPTEN__
+		unsigned short readyState = 0;
+		if (emsocket != 0 &&
+			emscripten_websocket_get_ready_state(emsocket, &readyState) == EMSCRIPTEN_RESULT_SUCCESS &&
+			readyState == 1) {
+			emscripten_websocket_send_binary(emsocket, data, byteLength);
+		}
+		#else
+		if (webSocketPtr) {
+			webSocketPtr->sendBinary(ix::IXWebSocketSendData(
+				reinterpret_cast<char*>(data), byteLength));
+		} else {
+			Output::Warning("Cannot send multiplayer packet before the WebSocket is initialized");
+		}
+		#endif
+	}
+
+	void ClearPendingDataPackets()
+	{
+		pendingDataPackets.clear();
+		batchingFrameCounter = 0;
+	}
+
+	void FlushPendingDataPackets()
+	{
+		if (pendingDataPackets.empty()) {
+			return;
+		}
+
+		#ifdef __EMSCRIPTEN__
+		unsigned short readyState = 0;
+		if (emsocket == 0 ||
+			emscripten_websocket_get_ready_state(emsocket, &readyState) != EMSCRIPTEN_RESULT_SUCCESS ||
+			readyState != 1) {
+			Output::Warning("Discarding queued multiplayer data because the WebSocket is not open");
+			ClearPendingDataPackets();
+			return;
+		}
+		#else
+		if (!webSocketPtr) {
+			Output::Warning("Cannot send multiplayer batch before the WebSocket is initialized");
+			ClearPendingDataPackets();
+			return;
+		}
+		#endif
+
+		size_t packetIndex = 0;
+		while (packetIndex < pendingDataPackets.size()) {
+			std::vector<unsigned char> batch;
+			batch.push_back(1);
+			size_t batchRecordCount = 0;
+
+			while (packetIndex < pendingDataPackets.size() && batchRecordCount < maxBatchRecords) {
+				const PendingDataPacket& first = pendingDataPackets[packetIndex];
+				const size_t availableBytes = maxBatchBytes - batch.size();
+				if (availableBytes < 4) {
+					break;
+				}
+
+				size_t groupEnd = packetIndex;
+				size_t groupBytes = 4;
+				while (
+					groupEnd < pendingDataPackets.size() &&
+					groupEnd - packetIndex < 255 &&
+					batchRecordCount + groupEnd - packetIndex < maxBatchRecords) {
+					const PendingDataPacket& packet = pendingDataPackets[groupEnd];
+					if (packet.flags != first.flags || packet.slot != first.slot) {
+						break;
+					}
+					const size_t recordBytes = sizeof(uint16_t) + packet.payload.size();
+					if (groupBytes + recordBytes > availableBytes) {
+						break;
+					}
+					groupBytes += recordBytes;
+					++groupEnd;
+				}
+
+				if (groupEnd == packetIndex) {
+					break;
+				}
+
+				const size_t groupCount = groupEnd - packetIndex;
+				batch.push_back(first.flags);
+				batch.push_back(static_cast<unsigned char>(first.slot & 0xff));
+				batch.push_back(static_cast<unsigned char>((first.slot >> 8) & 0xff));
+				batch.push_back(static_cast<unsigned char>(groupCount));
+				for (size_t i = packetIndex; i < groupEnd; ++i) {
+					const PendingDataPacket& packet = pendingDataPackets[i];
+					const unsigned short payloadLength = static_cast<unsigned short>(packet.payload.size());
+					batch.push_back(static_cast<unsigned char>(payloadLength & 0xff));
+					batch.push_back(static_cast<unsigned char>((payloadLength >> 8) & 0xff));
+					batch.insert(batch.end(), packet.payload.begin(), packet.payload.end());
+				}
+				packetIndex = groupEnd;
+				batchRecordCount += groupCount;
+			}
+
+			if (batch.size() == 1) {
+				Output::Warning("Unable to encode multiplayer data batch within the message size limit");
+				break;
+			}
+			SendRawMessage(batch.data(), static_cast<unsigned int>(batch.size()));
+		}
+
+		pendingDataPackets.clear();
+	}
+
+	void UpdatePendingDataPackets()
+	{
+		if (++batchingFrameCounter >= batchingFrames) {
+			batchingFrameCounter = 0;
+			FlushPendingDataPackets();
+		}
+	}
+
+	struct ServerDataRecord
+	{
+		unsigned short slot;
+		unsigned short payloadLength;
+		const unsigned char* payload;
+	};
+
+	void HandleServerDataBatch(const unsigned char* data, unsigned int byteLength)
+	{
+		constexpr size_t commonHeaderSize = sizeof(IDataPacket) - sizeof(unsigned short);
+		constexpr size_t countOffset = commonHeaderSize;
+		constexpr size_t recordsOffset = countOffset + sizeof(unsigned short);
+		if (byteLength < recordsOffset || byteLength > maxBatchBytes) {
+			Output::Debug("Rejected multiplayer data batch with invalid header");
+			return;
+		}
+
+		const unsigned short count = ReadUint16LE(data + countOffset);
+		if (count == 0) {
+			Output::Debug("Rejected empty multiplayer data batch");
+			return;
+		}
+
+		IDataPacket commonHeader{};
+		commonHeader.type = data[0];
+		commonHeader.scope = data[1];
+		commonHeader.ownerId = ReadUint64LE(data + 2);
+		commonHeader.mapId = ReadUint32LE(data + 10);
+
+		std::vector<ServerDataRecord> records;
+		records.reserve(count);
+		size_t offset = recordsOffset;
+		for (unsigned int i = 0; i < count; ++i) {
+			if (byteLength - offset < 2 * sizeof(unsigned short)) {
+				Output::Debug("Rejected truncated multiplayer data batch record");
+				return;
+			}
+			ServerDataRecord record;
+			record.slot = ReadUint16LE(data + offset);
+			record.payloadLength = ReadUint16LE(data + offset + sizeof(unsigned short));
+			offset += 2 * sizeof(unsigned short);
+			if (record.payloadLength > byteLength - offset) {
+				Output::Debug("Rejected multiplayer data batch record with invalid payload length");
+				return;
+			}
+			record.payload = data + offset;
+			offset += record.payloadLength;
+			records.push_back(record);
+		}
+		if (offset != byteLength) {
+			Output::Debug("Rejected multiplayer data batch with trailing bytes");
+			return;
+		}
+
+		for (const ServerDataRecord& record : records) {
+			IDataPacket header = commonHeader;
+			header.slot = record.slot;
+			std::vector<unsigned char> packet(sizeof(IDataPacket) + record.payloadLength);
+			std::memcpy(packet.data(), &header, sizeof(header));
+			if (record.payloadLength > 0) {
+				std::memcpy(packet.data() + sizeof(header), record.payload, record.payloadLength);
+			}
+			HandleDataPacket(packet.data(), static_cast<int>(packet.size()));
+		}
+	}
+}
+
 void onMessageAsync(unsigned char* data, unsigned int byteLength) 
 {
 	#ifndef __EMSCRIPTEN__
@@ -56,6 +283,7 @@ void onMessageAsync(unsigned char* data, unsigned int byteLength)
 
 void Connect(std::string url, std::string game, Credentials credentials) 
 {
+	ClearPendingDataPackets();
 	g_credentials = credentials;
 	std::string connectionURL = url + "?game=" + game;
 	#ifdef __EMSCRIPTEN__
@@ -186,64 +414,67 @@ void ConnectionUpdate()
 		}
 	}
 	#endif
+	UpdatePendingDataPackets();
 }
 
 void sendMessage(unsigned char* data, unsigned int byteLength) 
 {
-	#ifdef __EMSCRIPTEN__
-	unsigned short readyState = 0;
-
-	if (emsocket != 0 &&
-		emscripten_websocket_get_ready_state(emsocket, &readyState)
-			== EMSCRIPTEN_RESULT_SUCCESS &&
-		readyState == 1) {
-
-		emscripten_websocket_send_binary(emsocket, data, byteLength);
+	if (!data || byteLength == 0) {
+		Output::Warning("Rejected empty multiplayer outgoing packet");
+		return;
 	}
-	#else
-	webSocketPtr->sendBinary(ix::IXWebSocketSendData((char*)data, byteLength));
-	#endif
+
+	if (data[0] == 1) {
+		if (byteLength < 4) {
+			Output::Warning("Rejected multiplayer data packet with invalid header");
+			return;
+		}
+		const unsigned int payloadLength = byteLength - 4;
+		if (payloadLength > std::numeric_limits<unsigned short>::max()) {
+			Output::Warning("Rejected multiplayer data packet with payload exceeding the 16-bit wire limit");
+			return;
+		}
+		PendingDataPacket packet;
+		packet.flags = data[1];
+		packet.slot = ReadUint16LE(data + 2);
+		packet.payload.assign(data + 4, data + byteLength);
+		pendingDataPackets.push_back(std::move(packet));
+		return;
+	}
+
+	FlushPendingDataPackets();
+	SendRawMessage(data, byteLength);
 }
 
 namespace
 {
-	// connect, inmap and disconnect packets: who, and (newer servers) for which room.
+	// Connect, in-map, and disconnect packets include the recipient room.
 	struct RoomPacketInfo
 	{
 		uint64_t accountId = 0;
-		bool hasRoom = false;
 		unsigned int mapId = 0;
 	};
-
-	// Older servers don't send the room: the packet ends after the account id.
-	constexpr unsigned int LEGACY_ROOM_PACKET_SIZE = sizeof(IncomingPacket) + sizeof(uint64_t);
 
 	bool ReadRoomPacket(const unsigned char* data, unsigned int byteLength, RoomPacketInfo& info)
 	{
 		static_assert(sizeof(ConnectPacket) == sizeof(InMapPacket) && sizeof(InMapPacket) == sizeof(DisconnectPacket),
 			"connect, inmap and disconnect packets share one layout");
-		if(byteLength == sizeof(InMapPacket))
+		if(byteLength != sizeof(InMapPacket))
 		{
-			InMapPacket packet;
-			memcpy(&packet, data, byteLength);
-			info.accountId = packet.accountId;
-			info.mapId = packet.mapId;
-			info.hasRoom = true;
-			return true;
+			return false;
 		}
-		if(byteLength == LEGACY_ROOM_PACKET_SIZE)
-		{
-			memcpy(&info.accountId, data + sizeof(IncomingPacket), sizeof(uint64_t));
-			return true;
-		}
-		return false;
+		InMapPacket packet;
+		memcpy(&packet, data, byteLength);
+		info.accountId = packet.accountId;
+		info.mapId = packet.mapId;
+		return true;
 	}
 
 	// Packets can arrive after we moved to another room (they were sent while we
 	// were still in the old one). The room they carry tells those apart.
 	bool IsForOtherRoom(const RoomPacketInfo& info)
 	{
-		return info.hasRoom && info.mapId != getCurrentMapId();
+		return info.mapId != getCurrentMapId();
 	}
 }
 
@@ -264,9 +495,7 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 		RoomPacketInfo info;
 		if(!ReadRoomPacket(data, byteLength, info)) return;
 		if(IsForOtherRoom(info)) return;
-		// With the room known the player is certainly here. Without it (older
-		// server) they only count as here once they send data for this room.
-		MultiplayerCharacter::MakeCharacter(info.accountId, info.hasRoom);
+		MultiplayerCharacter::MakeCharacter(info.accountId);
 	}
 	break;
 
@@ -285,8 +514,7 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 
 	case IPacketType::mdata:
 	{
-		if(sizeof(IDataPacket) > byteLength) return;
-		HandleDataPacket(data, byteLength);
+		HandleServerDataBatch(data, byteLength);
 	}
 	break;
 	
@@ -301,6 +529,7 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 
 void ConnectionClose()
 {
+	ClearPendingDataPackets();
 	#ifdef __EMSCRIPTEN__
 	#else
 	webSocketPtr->stop();
@@ -309,6 +538,7 @@ void ConnectionClose()
 
 void ConnectionReconnect()
 {
+	ClearPendingDataPackets();
 	#ifdef __EMSCRIPTEN__
 	// Closes the sockets, ConnectionUpdate opens a new connection
 	emscripten_websocket_deinitialize();
