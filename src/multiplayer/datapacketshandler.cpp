@@ -354,13 +354,11 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	break;
 	case DataPacketSlot::eventwalk:
 	{
-		Output::Debug("Received movement.");
 		if(sizeof(IEventPositionPacket) != byteLength)
 			return;
 		IEventPositionPacket pos;
 		memcpy(&pos, packetData, sizeof(IEventPositionPacket));
 		NpcSync::handlePacketEventMovement(pos.eventId, pos.x, pos.y);
-		Output::Debug("Received movement confirmed.");
 	}
 	default:
 	#ifdef MULTIPLAYER_PARTIES
