@@ -38,6 +38,7 @@
 #include <optional>
 
 #include "multiplayer/settings.h"
+#include "multiplayer/multiplayercharacter.h"
 
 Game_Event::Game_Event(int map_id, const lcf::rpg::Event* event) :
 	Game_EventBase(Event),
@@ -534,6 +535,13 @@ void Game_Event::MoveTypeRandom() {
 		MoveTypeMultiplayer();
 		return;
 	}
+	bool towards;
+	uint64_t playerId;
+	std::shared_ptr<MultiplayerCharacter> targetMPCharacter = NpcSync::closestPlayerMovementTargetExists(GetX(), GetY(), GetId(), towards, playerId);
+	if(targetMPCharacter) 
+	{
+		MoveTypeTowardsOrAwayPlayer(towards);
+	}
 
 	int draw = Rand::GetRandomNumber(0, 9);
 
@@ -624,10 +632,35 @@ void Game_Event::MoveTypeTowardsOrAwayPlayer(bool towards) {
 	constexpr int offset = TILE_SIZE * 2;
 
 	const bool in_sight = (sx >= -offset && sx <= Player::screen_width + offset
-			&& sy >= -offset && sy <= Player::screen_height + offset);
+			&& sy >= -offset && sy <= Player::screen_height + offset) || 
+			//TO-DO: actually deretmine if npc is in sight of other players, 
+			//This requires knowing their screen position
+			//Which could be done by looking at their chracter position and map size
+			Settings::npcSync && Settings::npcPlayerDependentMovementSync;
 
 	const auto prev_dir = GetDirection();
 	Game_Character* target = &GetPlayer();
+
+
+	uint64_t mpPlayerId;
+	bool towardsMP;
+	std::shared_ptr<MultiplayerCharacter> targetMPCharacter = NpcSync::closestPlayerMovementTargetExists(GetX(), GetY(), GetId(), towardsMP, mpPlayerId);
+	if(targetMPCharacter) 
+	{
+		float xf = static_cast<float>(GetX());
+		float yf = static_cast<float>(GetY());
+		float mpxf = static_cast<float>(targetMPCharacter->GetX());
+		float mpyf = static_cast<float>(targetMPCharacter->GetY());
+		float cpxf = static_cast<float>(Main_Data::game_player->GetX());
+		float cpyf = static_cast<float>(Main_Data::game_player->GetY());
+		float distanceToMPPlayer = std::sqrt((xf - mpxf) * (xf - mpxf)  + (yf - mpyf) * (yf - mpyf));
+		float distanceToClientPlayer = std::sqrt((xf - cpxf) * (xf - cpxf)  + (yf - cpyf) * (yf - cpyf));
+		if(distanceToMPPlayer < distanceToClientPlayer) 
+		{
+			target = targetMPCharacter.get();
+			towards = towardsMP;
+		}
+	}
 
 	int dir = 0;
 	if (!in_sight) {

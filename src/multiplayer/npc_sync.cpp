@@ -75,9 +75,9 @@ namespace NpcSync {
 		controlledEvents.clear();
 	}
 
-	MultiplayerCharacter* closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut) 
+	std::shared_ptr<MultiplayerCharacter> closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut) 
 	{
-		MultiplayerCharacter* closestPlayerWithMovementTarget = nullptr;
+		std::shared_ptr<MultiplayerCharacter> closestPlayerWithMovementTarget = nullptr;
 		float closestDistance = std::numeric_limits<float>::max();
 
 		for (const auto& [playerId, player] : MultiplayerCharacter::characters) 
@@ -96,14 +96,14 @@ namespace NpcSync {
 			{
 				if(eventsPlayersToMoveTowards[eventId].find(playerId) != eventsPlayersToMoveTowards[eventId].end()) 
 				{
-					closestPlayerWithMovementTarget = player.get();
+					closestPlayerWithMovementTarget = player;
 					playerIdOut = playerId;
 					towardsOut = true;
 					closestDistance = distance;
 				} 
 				else if(eventsPlayersToMoveAwayFrom[eventId].find(playerId) != eventsPlayersToMoveAwayFrom[eventId].end()) 
 				{
-					closestPlayerWithMovementTarget = player.get();
+					closestPlayerWithMovementTarget = player;
 					playerIdOut = playerId;
 					towardsOut = false;
 					closestDistance = distance;

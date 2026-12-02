@@ -32,7 +32,7 @@ namespace NpcSync {
 	
 	void update();
 
-	MultiplayerCharacter* closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut);
+	std::shared_ptr<MultiplayerCharacter> closestPlayerMovementTargetExists(int x, int y, uint16_t eventId, bool& towardsOut, uint64_t& playerIdOut);
 
 	// Network helpers 
 	void sendPacketEventToMoveTowardsClientPlayer(uint16_t eventId);
