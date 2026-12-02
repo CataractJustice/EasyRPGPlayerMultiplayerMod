@@ -1322,3 +1322,20 @@ void Game_Character::SetTransparency(int value) {
 		sendPacket(OTransparencyPacket(data()->transparency));
 	}
 }
+
+void Game_Character::SetActive(bool active) {
+	data()->active = active;
+	if(GetType() == Type::Event) 
+	{
+		Game_Event* event = dynamic_cast<Game_Event*>(this);
+		if(!event) return;
+		if(active) 
+		{
+			NpcSync::unregisterEvent(event->GetId());
+		}
+		else 
+		{
+			NpcSync::registerEvent(event->GetId());
+		}
+	}
+}

@@ -88,7 +88,33 @@ namespace NpcSync {
 		if (it != currentMoveTypes.end() && it->second == moveType)
 			return;
 
+		const int currentMoveType = it == currentMoveTypes.cend() ? -1 : it->second;
+
+		bool wasShouldBeSynced = 
+		currentMoveType == lcf::rpg::EventPage::MoveType_random ||
+		currentMoveType == lcf::rpg::EventPage::MoveType_toward ||
+		currentMoveType == lcf::rpg::EventPage::MoveType_away;
+
+		bool becameShouldBeSynced = 
+		moveType == lcf::rpg::EventPage::MoveType_random ||
+		moveType == lcf::rpg::EventPage::MoveType_toward ||
+		moveType == lcf::rpg::EventPage::MoveType_away;
+
 		currentMoveTypes[eventId] = moveType;
+		
+		if(wasShouldBeSynced && !becameShouldBeSynced) 
+		{
+			sendEventOwnershipRelease(eventId);
+		}
+		else if(!wasShouldBeSynced && becameShouldBeSynced) 
+		{
+			sendEventOwnershipRequest(eventId);
+		}
+
+		if(!becameShouldBeSynced) 
+		{
+			eventPositions.erase(eventId);
+		}
 
 		switch(moveType) 
 		{
@@ -102,6 +128,8 @@ namespace NpcSync {
 				sendPacketEventToMoveAwayFromClientPlayer(eventId);
 			break;
 			default:
+				//random move packet actually just removes towards/away intent
+				sendPacketEventToMoveRandomly(eventId);
 			break;
 		}
 	}
@@ -193,11 +221,13 @@ namespace NpcSync {
 	{
 		OEventOwnershipReleasePacket packet(eventId);
 		sendMessage((unsigned char*)&packet, sizeof(packet));
+		controlledEvents.erase(eventId);
 	}
 	void sendEventOwnershipReleaseAll()
 	{
 		OEventOwnershipReleaseAllPacket packet;
 		sendMessage((unsigned char*)&packet, sizeof(packet));
+		controlledEvents.clear();
 	}
 	void sendEventPosition(uint16_t eventId, int x, int y)
 	{

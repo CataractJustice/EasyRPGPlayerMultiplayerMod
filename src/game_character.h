@@ -30,6 +30,8 @@
 #include "drawable.h"
 #include "utils.h"
 
+#include "multiplayer/npc_sync.h"
+
 /**
  * Game_Character class.
  */
@@ -1286,10 +1288,6 @@ inline void Game_Character::SetPaused(bool val) {
 
 inline bool Game_Character::IsActive() const {
 	return data()->active;
-}
-
-inline void Game_Character::SetActive(bool active) {
-	data()->active = active;
 }
 
 inline bool Game_Character::HasTileSprite() const {

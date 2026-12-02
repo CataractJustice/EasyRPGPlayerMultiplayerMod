@@ -11,8 +11,7 @@ namespace Settings
 	int sfxVolume = 100;
 	int sfxDistance = 10;
 	bool npcSync = true;
-	bool npcStationaryVerticalMovementSync = false;
-	bool npcPlayerDependentMovementSync = false;
+	bool npcPlayerDependentMovementSync = true;
 	bool eventSync = false;
 	bool npcSpriteSync = true;
 	bool npcActivitySync = false;
@@ -94,8 +93,6 @@ namespace Settings
 			{ "SFX distance", "Maximum distance at which you can hear players", SettingType::Range, nullptr, &sfxDistance, 4, 32, 1 },
 			{ "SFX volume", "Volume of the sound effects that other players produce", SettingType::Range, nullptr, &sfxVolume, 0, 100, 2 },
 			{ "Event movement synchronisation", "Lets you and other players see NPCs at same positions", SettingType::Switch, &npcSync },
-			{ "Sync stationary and vertical event movement", "Synchronize events that stand still or move vertically", SettingType::Switch, &npcStationaryVerticalMovementSync },
-			{ "Sync player-dependent event movement", "Synchronize events that follow or avoid the closest player", SettingType::Switch, &npcPlayerDependentMovementSync },
 			{ "Event sprite synchronisation", "Lets you and other players see NPCs with the same sprites", SettingType::Switch, &npcSpriteSync },
 			{ "Event activity synchronisation", "Lets you and other players see same active NPCs", SettingType::Switch, &npcActivitySync },
 			{ "Own nametag", "Lets you see your own nametag", SettingType::Switch, &drawOwnNametag },
