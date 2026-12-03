@@ -362,9 +362,9 @@ void Sprite_Character::OccludeBy(Sprite_Character& occluder) {
 
 	// Drawing-order early-out: if this sprite is already drawn below the occluder,
 	// normal rendering naturally draws the occluder on top.
-	//if (IsDrawnBelow(occluder)) {
-	//	return;
-	//}
+	if (IsDrawnBelow(occluder)) {
+		return;
+	}
 
 	SyncGraphicIfNeeded();
 	occluder.SyncGraphicIfNeeded();
