@@ -47,6 +47,13 @@ namespace Chat_Integrated {
 	 * ignore that wheel movement. notches: positive goes up.
 	 */
 	bool ProcessMouseWheel(int x, float notches);
+	/**
+	 * Touch drag (main surface coordinates). A finger that goes down on the chat
+	 * panel and moves up or down scrolls the message log, like on a phone.
+	 * phase: 0 = finger down, 1 = finger moved, 2 = finger up / cancelled.
+	 * Returns true while the finger is dragging the log, so the game can ignore it.
+	 */
+	bool ProcessTouchDrag(int phase, long long fingerId, int x, int y);
 
 	/** Show an informational/error line in the chat log */
 	void showInfo(std::string msg);

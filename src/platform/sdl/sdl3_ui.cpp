@@ -798,6 +798,7 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 
 		case SDL_EVENT_FINGER_DOWN:
 		case SDL_EVENT_FINGER_UP:
+		case SDL_EVENT_FINGER_CANCELED:
 		case SDL_EVENT_FINGER_MOTION:
 			ProcessFingerEvent(evnt);
 			return;
@@ -1020,6 +1021,22 @@ void Sdl3Ui::ProcessControllerAxisEvent(SDL_Event &evnt) {
 }
 
 void Sdl3Ui::ProcessFingerEvent(SDL_Event& evnt) {
+	// Dragging a finger over the integrated chat panel scrolls its message log
+	if (Chat_Integrated::HasInstance() && viewport.w > 0 && viewport.h > 0) {
+		int win_w = 0, win_h = 0;
+		SDL_GetWindowSizeInPixels(sdl_window, &win_w, &win_h);
+		const int phase = evnt.type == SDL_EVENT_FINGER_DOWN ? 0
+				: evnt.type == SDL_EVENT_FINGER_MOTION ? 1 : 2;
+		// tfinger.x/y are normalized to the window
+		const float px = evnt.tfinger.x * win_w;
+		const float py = evnt.tfinger.y * win_h;
+		const int sx = int((px - viewport.x) * main_surface->width() / viewport.w);
+		const int sy = int((py - viewport.y) * main_surface->height() / viewport.h);
+		if (Chat_Integrated::ProcessTouchDrag(phase, static_cast<long long>(evnt.tfinger.fingerID), sx, sy)) {
+			return;
+		}
+	}
+
 #if defined(USE_TOUCH) && defined(SUPPORT_TOUCH)
 	int xw = viewport.w;
 	int yh = viewport.h;

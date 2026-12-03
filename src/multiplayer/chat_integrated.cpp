@@ -1119,6 +1119,52 @@ bool Chat_Integrated::ProcessMouseWheel(int x, float notches) {
 	return true;
 }
 
+bool Chat_Integrated::ProcessTouchDrag(int phase, long long fingerId, int x, int y) {
+	// A finger that goes down on the chat panel belongs to the chat until it
+	// lifts: every event of it is reported as handled, so the game never sees half
+	// a touch. Moving it up or down scrolls the log.
+	constexpr int DRAG_SLOP = 6;
+	static bool tracking = false;
+	static bool dragging = false;
+	static long long trackedFinger = 0;
+	static int lastY = 0;
+	static int startY = 0;
+
+	if (chatBox == nullptr) {
+		tracking = dragging = false;
+		return false;
+	}
+	if (phase == 0) {
+		if (x >= SCREEN_TARGET_WIDTH && x < SCREEN_TARGET_WIDTH + CHAT_WIDTH) {
+			// A new touch always starts fresh, so a lost "finger up" can't leave the
+			// chat stuck on a finger that is gone
+			tracking = true;
+			dragging = false;
+			trackedFinger = fingerId;
+			lastY = startY = y;
+			return true;
+		}
+		return false;
+	}
+	if (!tracking || fingerId != trackedFinger) {
+		return false;
+	}
+	if (phase == 1) {
+		if (!dragging && std::abs(y - startY) >= DRAG_SLOP) {
+			dragging = true;
+			lastY = y;
+		}
+		if (dragging) {
+			// Dragging down shows older messages (the log scrolls up from the newest)
+			chatBox->scrollBy(float(y - lastY));
+			lastY = y;
+		}
+		return true;
+	}
+	tracking = dragging = false;
+	return true;
+}
+
 bool Chat_Integrated::HasInstance() {
 	return chatBox != nullptr;
 }
