@@ -47,42 +47,6 @@
         color: var(--color-gray);
       }
 
-      #controls {
-        position: fixed;
-        top: 0.5rem;
-        right: 0.5rem;
-        z-index: 10;
-        display: flex;
-        gap: 0.25rem;
-      }
-
-      #controls button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0.35rem;
-        color: white;
-        background: transparent;
-        border: 0;
-        cursor: pointer;
-        opacity: 0.7;
-        transition: opacity 80ms ease;
-      }
-
-      #controls button[hidden] {
-        display: none;
-      }
-
-      #controls button:focus-visible {
-        opacity: 1;
-      }
-
-      /* .is-fullscreen also covers fullscreen done by the embedding page */
-      #viewport.is-fullscreen #controls-fullscreen .icon-enter,
-      #viewport:not(.is-fullscreen) #controls-fullscreen .icon-exit {
-        display: none;
-      }
-
       #canvas {
         position: absolute;
         top: 50%;
@@ -115,55 +79,11 @@
     </style>
   </head>
   <body>
-    <svg
-      aria-hidden="true"
-      style="position: absolute; width: 0; height: 0; overflow: hidden"
-    >
-      <symbol
-        id="icon-fullscreen-enter"
-        viewBox="0 0 15 15"
-        fill="none"
-        stroke="currentColor"
-      >
-        <path
-          d="M13.5 13.5H10m3.5 0V10m0 3.5l-4-4m.5-8h3.5m0 0V5m0-3.5l-4 4M5 1.5H1.5m0 0V5m0-3.5l4 4m-4 4.5v3.5m0 0H5m-3.5 0l4-4"
-        />
-      </symbol>
-      <symbol
-        id="icon-fullscreen-exit"
-        viewBox="0 0 15 15"
-        fill="none"
-        stroke="currentColor"
-      >
-        <path
-          d="M9.5 9.5H13m-3.5 0V13m0-3.5l4 4M13 5.5H9.5m0 0V2m0 3.5l4-4M2 5.5h3.5m0 0V2m0 3.5l-4-4M5.5 13V9.5m0 0H2m3.5 0l-4 4"
-        />
-      </symbol>
-    </svg>
-
     <div id="boot">
       <div id="status"></div>
     </div>
 
-    <!-- The controls live inside #viewport so they keep rendering when
-         it enters element fullscreen -->
     <div id="viewport">
-      <div id="controls">
-        <button
-          id="controls-fullscreen"
-          type="button"
-          aria-label="Enter fullscreen"
-          title="Enter fullscreen"
-        >
-          <svg class="icon-enter" width="18" height="18" aria-hidden="true">
-            <use href="#icon-fullscreen-enter" />
-          </svg>
-          <svg class="icon-exit" width="18" height="18" aria-hidden="true">
-            <use href="#icon-fullscreen-exit" />
-          </svg>
-        </button>
-      </div>
-
       <canvas id="canvas" tabindex="-1"></canvas>
 
     </div>
@@ -188,8 +108,16 @@
         "F7",
         "F12",
       ];
-      const viewport = document.getElementById("viewport");
       const canvas = document.getElementById("canvas");
+
+      // Retain WebGL pixels after presentation so PNG screenshots can read the current frame.
+      const getCanvasContext = canvas.getContext.bind(canvas);
+      canvas.getContext = (type, attributes) => {
+        if (type === "webgl" || type === "webgl2" || type === "experimental-webgl") {
+          return getCanvasContext(type, { ...attributes, preserveDrawingBuffer: true });
+        }
+        return getCanvasContext(type, attributes);
+      };
 
       // Launch the Player; it reads the game from the query string itself
       window.addEventListener("load", async () => {
@@ -233,53 +161,10 @@
       });
       canvas.addEventListener("click", () => canvas.focus());
 
-      /**
-       * Fullscreen provided by the embedding page, if any. With the integrated
-       * chat the page makes its whole game area fullscreen, so that its chat
-       * input stays focusable (see src/integrated-chat.js).
-       */
-      function getHostFullscreen() {
-        try {
-          return window.parent !== window
-            ? window.parent.EasyRPGMultiplayer?.fullscreen ?? null
-            : null;
-        } catch {
-          return null;
-        }
-      }
-
-      const isFullscreen = () =>
-        !!document.fullscreenElement || !!getHostFullscreen()?.isActive();
-
-      // Element fullscreen is unavailable in some browsers, e.g. iPhone Safari
-      const fullscreenButton = document.getElementById("controls-fullscreen");
-      if (getHostFullscreen()?.enabled ?? document.fullscreenEnabled) {
-        fullscreenButton.addEventListener("click", () => {
-          const hostFullscreen = getHostFullscreen();
-          if (hostFullscreen) {
-            hostFullscreen.toggle();
-          } else if (document.fullscreenElement) {
-            document.exitFullscreen();
-          } else {
-            viewport.requestFullscreen();
-          }
-        });
-      } else {
-        fullscreenButton.hidden = true;
-      }
-
       function onFullscreenChange() {
-        // Keyboard back to the game, unless the chat is being typed in
         if (!isTypingInHost()) {
           canvas.focus({ preventScroll: true });
         }
-        const fullscreen = isFullscreen();
-        viewport.classList.toggle("is-fullscreen", fullscreen);
-        // The icon swaps via the .is-fullscreen CSS rule; only the label,
-        // which CSS cannot set, has to follow the state here
-        const label = fullscreen ? "Exit fullscreen" : "Enter fullscreen";
-        fullscreenButton.setAttribute("aria-label", label);
-        fullscreenButton.title = label;
       }
       document.addEventListener("fullscreenchange", onFullscreenChange);
       hostDocument?.addEventListener("fullscreenchange", onFullscreenChange);
