@@ -24,6 +24,7 @@
 #include "packets/npcsync/eventwalkrandompacket.h"
 #include "packets/npcsync/eventownershippacket.h"
 #include "packets/npcsync/eventpositionpacket.h"
+#include "packets/npcsync/eventzchangepacket.h"
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "npc_sync.h"
@@ -360,6 +361,18 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		memcpy(&pos, packetData, sizeof(IEventPositionPacket));
 		NpcSync::handlePacketEventMovement(pos.eventId, pos.x, pos.y);
 	}
+	break;
+	case DataPacketSlot::eventzchange:
+	{
+		Output::Debug("Z change packet.");
+		if(sizeof(IEventZChangePacket) != byteLength)
+			return;
+		IEventZChangePacket zchange;
+		memcpy(&zchange, packetData, sizeof(IEventZChangePacket));
+		NpcSync::handleEventZChangePacket(packetHeader.ownerId, zchange.eventId, zchange.layer);
+		Output::Debug("Z change packet confirmed.");
+	}
+	break;
 	default:
 	#ifdef MULTIPLAYER_PARTIES
 		if(dataOwnerCharacter.get()) 

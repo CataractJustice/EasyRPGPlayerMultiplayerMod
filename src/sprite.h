@@ -42,6 +42,7 @@ public:
 	void SetBitmap(BitmapRef const& bitmap);
 	Rect const& GetSrcRect() const;
 	void SetSrcRect(Rect const& src_rect);
+	Rect const& GetSpriteRect() const;
 	void SetSpriteRect(Rect const& sprite_rect);
 	int GetX() const;
 	void SetX(int x);
@@ -301,6 +302,10 @@ inline void Sprite::SetWaverDepth(int depth) {
 
 inline void Sprite::SetWaverPhase(double phase) {
 	waver_effect_phase = phase;
+}
+
+inline Rect const& Sprite::GetSpriteRect() const {
+	return src_rect_effect;
 }
 
 inline void Sprite::SetSpriteRect(Rect const& nsprite_rect) {

@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "nametagscache.h"
+#include "tilemap_layer.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -55,6 +56,9 @@ void MultiplayerCharacter::Update()
 	}
 
 	if (this->sprite) {
+		if (Main_Data::game_player) {
+			this->SetLayer(Main_Data::game_player->GetLayer());
+		}
 		this->sprite->SetFlashEffect(Main_Data::game_screen->GetFlashColor());
 		this->sprite->SetTone(Main_Data::game_screen->GetTone());
 	}
@@ -285,6 +289,7 @@ void MultiplayerCharacter::RemovePlayer(uint64_t id)
 		DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
 	}
 	characters.erase(characterIterator);
+	NpcSync::clearPlayerEventLayers(id);
 	if (scene_map) {
 		DrawableMgr::SetLocalList(old_list);
 	}

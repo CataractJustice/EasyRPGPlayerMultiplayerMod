@@ -1,6 +1,7 @@
 #pragma once
 #include "../datapacket.h"
-#pragma pack(push, 1)
+#pragma pack(push)
+#pragma pack(1)
 struct IEventPositionPacket : IDataPacket
 {
 	unsigned short eventId, x, y;	

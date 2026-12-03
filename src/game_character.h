@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_set>
+#include <vector>
 #include "color.h"
 #include "flash.h"
 #include <lcf/rpg/moveroute.h>
@@ -32,10 +33,13 @@
 
 #include "multiplayer/npc_sync.h"
 
+class Sprite_Character;
+
 /**
  * Game_Character class.
  */
 class Game_Character {
+	friend class Sprite_Character;
 public:
 	using AnimType = lcf::rpg::EventPage::AnimType;
 
@@ -48,10 +52,10 @@ public:
 
 	static std::string_view TypeToStr(Type t);
 
-	virtual ~Game_Character() = default;
-	Game_Character(Game_Character&&) = default;
-	Game_Character& operator=(const Game_Character&) = default;
-	Game_Character& operator=(Game_Character&&) = default;
+	virtual ~Game_Character();
+	Game_Character(Game_Character&& o) noexcept;
+	Game_Character& operator=(const Game_Character& o);
+	Game_Character& operator=(Game_Character&& o) noexcept;
 
 	/** @return the type of character this is */
 	Type GetType() const;
@@ -927,6 +931,21 @@ public:
 	static constexpr int GetDxFromDirection(int dir);
 	static constexpr int GetDyFromDirection(int dir);
 
+	/**
+	 * Occludes pixels of this character's sprite(s) wherever visible pixels
+	 * of the occluding character's sprite(s) occupy the same screen-space position.
+	 * Accumulates across consecutive calls until ResetOcclusion() is called.
+	 *
+	 * @param occluder character whose sprite should occlude this character
+	 */
+	void OccludeBy(const Game_Character* occluder);
+
+	/**
+	 * Restores all pixels of this character's sprite(s) to their default
+	 * visibility, clearing every accumulated occlusion.
+	 */
+	void ResetOcclusion();
+
 protected:
 	explicit Game_Character(Type type, lcf::rpg::SaveMapEventBase* d);
 	/** Check for and fix incorrect data after loading save game */
@@ -955,6 +974,13 @@ protected:
 
 	Type _type = {};
 	lcf::rpg::SaveMapEventBase* _data = nullptr;
+
+private:
+	void RegisterSprite(Sprite_Character* sprite);
+	void UnregisterSprite(Sprite_Character* sprite);
+	void DetachAllSprites();
+
+	std::vector<Sprite_Character*> sprites;
 };
 
 template <typename T>
@@ -1043,10 +1069,6 @@ inline void Game_Character::SetFacingLocked(bool locked) {
 
 inline int Game_Character::GetLayer() const {
 	return data()->layer;
-}
-
-inline void Game_Character::SetLayer(int new_layer) {
-	data()->layer = new_layer;
 }
 
 inline bool Game_Character::IsOverlapForbidden() const {

@@ -26,6 +26,7 @@
 #include <unordered_map>
 #include "system.h"
 #include "drawable.h"
+#include "rect.h"
 #include "tone.h"
 #include "opacity.h"
 #include "span.h"
@@ -40,6 +41,9 @@ public:
 	TilemapSubLayer(TilemapLayer* tilemap, Drawable::Z_t z);
 
 	void Draw(Bitmap& dst) override;
+
+	/** Draws only the tiles intersecting clip (used for targeted occlusion tests). */
+	void DrawClipped(Bitmap& dst, const Rect& clip);
 
 private:
 	TilemapLayer* tilemap = nullptr;
@@ -60,7 +64,7 @@ public:
 
 	TilemapLayer(int ilayer);
 
-	void Draw(Bitmap& dst, uint8_t z_order, int render_ox, int render_oy);
+	void Draw(Bitmap& dst, uint8_t z_order, int render_ox, int render_oy, const Rect* clip = nullptr);
 
 	BitmapRef const& GetChipset() const;
 	void SetChipset(BitmapRef const& nchipset);

@@ -10,9 +10,13 @@
 #include "packets/npcsync/eventwalkawaypacket.h"
 #include "packets/npcsync/eventwalkrandompacket.h"
 #include "packets/npcsync/eventpositionpacket.h"
+#include "packets/npcsync/eventzchangepacket.h"
 #include "connection.h"
 #include "settings.h"
 #include "game_event.h"
+#include "game_map.h"
+#include "game_player.h"
+#include "main_data.h"
 
 namespace NpcSync {
 
@@ -22,6 +26,8 @@ namespace NpcSync {
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveAwayFrom; 
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveTowards;
 	std::unordered_map<uint16_t, std::pair<int16_t, int16_t>> eventPositions;
+	// Event layers per player: playerId -> (eventId -> layer)
+	std::unordered_map<uint64_t, std::unordered_map<uint16_t, uint8_t>> eventLayers;
 
 	void update() 
 	{
@@ -79,6 +85,7 @@ namespace NpcSync {
 		currentMoveTypes.clear();
 		eventsPlayersToMoveAwayFrom.clear();
 		eventsPlayersToMoveTowards.clear();
+		eventLayers.clear();
 	}
 
 	void setEventMoveType(uint16_t eventId, int moveType) 
@@ -238,6 +245,89 @@ namespace NpcSync {
 	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y) 
 	{
 		eventPositions[eventId] = std::make_pair(x, y);
+	}
+
+	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint8_t layer)
+	{
+		eventLayers[playerId][eventId] = layer;
+	}
+
+	void sendEventZChange(uint16_t eventId, uint8_t layer)
+	{
+		OEventZChangePacket packet(eventId, layer);
+		sendMessage((unsigned char*)&packet, sizeof(packet));
+	}
+
+	std::optional<uint8_t> getEventLayer(uint64_t playerId, uint16_t eventId)
+	{
+		auto playerIt = eventLayers.find(playerId);
+		if(playerIt == eventLayers.end()) 
+		{
+			return std::nullopt;
+		}
+		auto eventIt = playerIt->second.find(eventId);
+		if(eventIt == playerIt->second.end()) 
+		{
+			return std::nullopt;
+		}
+		return eventIt->second;
+	}
+
+	const std::unordered_map<uint16_t, uint8_t>& getEventLayersForPlayer(uint64_t playerId)
+	{
+		static const std::unordered_map<uint16_t, uint8_t> empty;
+		auto it = eventLayers.find(playerId);
+		if(it == eventLayers.end()) 
+		{
+			return empty;
+		}
+		return it->second;
+	}
+
+	void clearPlayerEventLayers(uint64_t playerId)
+	{
+		eventLayers.erase(playerId);
+	}
+
+	void updateOcclusion()
+	{
+		for (Game_Event& ev : Game_Map::GetEvents()) {
+			ev.ResetOcclusion();
+		}
+		for (const auto& [playerId, mpChar] : MultiplayerCharacter::characters) {
+			if (mpChar) {
+				mpChar->ResetOcclusion();
+			}
+		}
+
+		if (!Main_Data::game_player) {
+			return;
+		}
+
+		const int playerLayer = Main_Data::game_player->GetLayer();
+
+		for (const auto& [playerId, mpChar] : MultiplayerCharacter::characters) {
+			if (!mpChar || !mpChar->IsConfirmed() || !mpChar->IsVisible()) {
+				continue;
+			}
+
+			for (Game_Event& ev : Game_Map::GetEvents()) {
+				if (!ev.IsVisible() || ev.GetId() <= 0) {
+					continue;
+				}
+
+				const std::optional<uint8_t> remoteEventLayer = getEventLayer(playerId, static_cast<uint16_t>(ev.GetId()));
+				if (!remoteEventLayer) {
+					continue;
+				}
+
+				if (*remoteEventLayer == lcf::rpg::EventPage::Layers_below) {
+					ev.OccludeBy(mpChar.get());
+				} else if (*remoteEventLayer == lcf::rpg::EventPage::Layers_above) {
+					mpChar->OccludeBy(&ev);
+				}
+			}
+		}
 	}
 
 	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY) 

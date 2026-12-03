@@ -166,6 +166,7 @@ void ChangeMap(int map)
 	Chat_Integrated::refresh();
 	Chat_Integrated::setStatusRoom(map);
 }
+
 void MultiplayerUpdate() 
 {
 	ConnectionUpdate();
