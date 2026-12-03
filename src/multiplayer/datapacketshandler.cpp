@@ -370,7 +370,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			return;
 		IVisibilityMaskPacket visibilityMask;
 		memcpy(&visibilityMask, packetData, sizeof(IVisibilityMaskPacket));
-		//dataOwnerCharacter->SetVisibilityMask(visibilityMask.mask);
+		dataOwnerCharacter->SetVisibilityMask(visibilityMask.mask);
 	}
 	break;
 	default:

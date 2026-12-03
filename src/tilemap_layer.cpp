@@ -258,7 +258,7 @@ static uint32_t MakeAbTileHash(int id, int anim_step) {
 	return static_cast<uint32_t>((id + (anim_step << 12)) | (4 << 24));
 }
 
-void TilemapLayer::Draw(Bitmap& dst, uint8_t z_order, int render_ox, int render_oy) {
+void TilemapLayer::Draw(Bitmap& dst, uint8_t z_order, int render_ox, int render_oy, const Rect* clip) {
 	// Get the number of tiles that can be displayed on window
 	int tiles_x = (int)ceil(Player::screen_width / (float)TILE_SIZE);
 	int tiles_y = (int)ceil(Player::screen_height / (float)TILE_SIZE);
@@ -328,6 +328,13 @@ void TilemapLayer::Draw(Bitmap& dst, uint8_t z_order, int render_ox, int render_
 
 			// Draw the sublayer if its z is being draw now
 			if (z_order == tile.z) {
+				// Targeted occlusion tests only need tiles touching the clip.
+				if (clip &&
+					(map_draw_x >= clip->x + clip->width || map_draw_x + TILE_SIZE <= clip->x ||
+					 map_draw_y >= clip->y + clip->height || map_draw_y + TILE_SIZE <= clip->y)) {
+					continue;
+				}
+
 				if (layer == 0) {
 					// If lower layer
 					bool allow_fast_blit = (tile.z == TileBelow);
@@ -967,6 +974,14 @@ void TilemapSubLayer::Draw(Bitmap& dst) {
 	}
 
 	tilemap->Draw(dst, internal_z, GetRenderOx(), GetRenderOy());
+}
+
+void TilemapSubLayer::DrawClipped(Bitmap& dst, const Rect& clip) {
+	if (!tilemap->GetChipset()) {
+		return;
+	}
+
+	tilemap->Draw(dst, internal_z, GetRenderOx(), GetRenderOy(), &clip);
 }
 
 void TilemapLayer::SetTone(Tone tone) {

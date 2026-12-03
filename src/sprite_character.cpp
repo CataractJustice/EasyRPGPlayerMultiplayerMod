@@ -108,13 +108,17 @@ void Sprite_Character::UpdateCullBitmap() {
 
 	const int w = frame_rect.width;
 	const int h = frame_rect.height;
-	BitmapRef masked = Bitmap::Create(w, h, true);
-	masked->Clear();
 
-	const int bpp = masked->bpp();
-	const int m_pitch = masked->pitch();
+	// Reuse the existing buffer when the frame size is unchanged.
+	if (!cull_bitmap || cull_bitmap->GetWidth() != w || cull_bitmap->GetHeight() != h) {
+		cull_bitmap = Bitmap::Create(w, h, true);
+	}
+	cull_bitmap->Clear();
+
+	const int bpp = cull_bitmap->bpp();
+	const int m_pitch = cull_bitmap->pitch();
 	const int s_pitch = source->pitch();
-	void* m_pixels = masked->pixels();
+	void* m_pixels = cull_bitmap->pixels();
 	const void* s_pixels = source->pixels();
 	const unsigned char* mask = cull_mask->data();
 
@@ -132,7 +136,6 @@ void Sprite_Character::UpdateCullBitmap() {
 		}
 	}
 
-	cull_bitmap = masked;
 	cull_bitmap_src_rect = frame_rect;
 	cull_bitmap_valid = true;
 }

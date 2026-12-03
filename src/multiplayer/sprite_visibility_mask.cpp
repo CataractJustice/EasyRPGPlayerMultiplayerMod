@@ -13,6 +13,15 @@
 #include "drawable.h"
 #include "drawable_list.h"
 
+namespace {
+
+bool RectsOverlap(const Rect& a, const Rect& b) {
+	return a.x < b.x + b.width && a.x + a.width > b.x &&
+		a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+} // namespace
+
 std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask() {
 	auto& player = Main_Data::game_player;
 	if (!player) {
@@ -58,67 +67,108 @@ std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask() {
 
 	SpriteVisibilityMask mask{};
 
-	// Render every drawable that is drawn above the player into an off-screen
-	// buffer. Only character sprites and tile sub-layers are considered; other
-	// overlays (pictures, weather, windows, nametags, ...) are not occluders.
-	if (scene_map) {
-		const Drawable::Z_t player_z = player->GetScreenZ(0, 0);
-		const Drawable::Z_t min_z = player_z + 1;
-		const Drawable::Z_t max_z = Priority_Weather - 1;
-
-		BitmapRef occluders = Bitmap::Create(Player::screen_width, Player::screen_height, true);
-		occluders->Clear();
-
-		auto& drawable_list = scene_map->GetDrawableList();
-		if (drawable_list.IsDirty()) {
-			drawable_list.Sort();
-		}
-
-		for (auto* drawable : drawable_list) {
-			const Drawable::Z_t z = drawable->GetZ();
-			if (z < min_z) {
-				continue;
-			}
-			if (z > max_z) {
-				break;
-			}
-			if (!drawable->IsVisible()) {
-				continue;
-			}
-
-			if (auto* sprite = dynamic_cast<Sprite_Character*>(drawable)) {
-				// Multiplayer characters (including the local player) must not
-				// take part in the visibility mask calculation.
-				if (sprite->GetCharacter()->GetType() == Game_Character::Type::MPlayer ||
-					sprite->GetCharacter() == player.get()) {
-					continue;
-				}
-				sprite->Draw(*occluders);
-			} else if (dynamic_cast<TilemapSubLayer*>(drawable)) {
-				drawable->Draw(*occluders);
-			}
-		}
-
-		for (int y = 0; y < VisibilityMaskHeight; ++y) {
-			for (int x = 0; x < VisibilityMaskWidth; ++x) {
-				const int sx = player_screen_x + x;
-				const int sy = player_screen_y + y;
-
-				bool blocked = false;
-				if (sx >= 0 && sx < Player::screen_width && sy >= 0 && sy < Player::screen_height) {
-					blocked = occluders->GetColorAt(sx, sy).alpha != 0;
-				}
-
-				if (!blocked) {
-					const int bit = x + y * VisibilityMaskWidth;
-					mask[bit / 8] |= static_cast<uint8_t>(1u << (bit % 8));
-				}
-			}
-		}
-	} else {
+	if (!scene_map) {
 		// No map scene: nothing is drawn above the player, so every pixel is visible.
 		for (int y = 0; y < VisibilityMaskHeight; ++y) {
 			for (int x = 0; x < VisibilityMaskWidth; ++x) {
+				const int bit = x + y * VisibilityMaskWidth;
+				mask[bit / 8] |= static_cast<uint8_t>(1u << (bit % 8));
+			}
+		}
+		return mask;
+	}
+
+	// Nothing outside the player's 24x32 area plus a one-tile margin can occlude it.
+	Rect clip(player_screen_x - TILE_SIZE, player_screen_y - TILE_SIZE,
+			VisibilityMaskWidth + 2 * TILE_SIZE, VisibilityMaskHeight + 2 * TILE_SIZE);
+	if (clip.x < 0) {
+		clip.width += clip.x;
+		clip.x = 0;
+	}
+	if (clip.y < 0) {
+		clip.height += clip.y;
+		clip.y = 0;
+	}
+	if (clip.x + clip.width > Player::screen_width) {
+		clip.width = Player::screen_width - clip.x;
+	}
+	if (clip.y + clip.height > Player::screen_height) {
+		clip.height = Player::screen_height - clip.y;
+	}
+	if (clip.width <= 0 || clip.height <= 0) {
+		// Player is completely off-screen: nothing can occlude it.
+		return mask;
+	}
+
+	// Reuse one full-screen scratch buffer instead of allocating per call.
+	static BitmapRef occluders;
+	if (!occluders ||
+		occluders->GetWidth() != Player::screen_width ||
+		occluders->GetHeight() != Player::screen_height) {
+		occluders = Bitmap::Create(Player::screen_width, Player::screen_height, true);
+	}
+	occluders->ClearRect(clip);
+
+	const Drawable::Z_t player_z = player->GetScreenZ(0, 0);
+	const Drawable::Z_t min_z = player_z + 1;
+	const Drawable::Z_t max_z = Priority_Weather - 1;
+
+	auto& drawable_list = scene_map->GetDrawableList();
+	if (drawable_list.IsDirty()) {
+		drawable_list.Sort();
+	}
+
+	for (auto* drawable : drawable_list) {
+		const Drawable::Z_t z = drawable->GetZ();
+		if (z < min_z) {
+			continue;
+		}
+		if (z > max_z) {
+			break;
+		}
+		if (!drawable->IsVisible()) {
+			continue;
+		}
+
+		if (auto* sprite = dynamic_cast<Sprite_Character*>(drawable)) {
+			// Multiplayer characters (including the local player) must not take
+			// part in the visibility mask calculation.
+			if (sprite->GetCharacter()->GetType() == Game_Character::Type::MPlayer ||
+				sprite->GetCharacter() == player.get()) {
+				continue;
+			}
+
+			// Skip sprites that cannot reach the player's neighbourhood.
+			const int w = sprite->GetWidth();
+			const int h = sprite->GetHeight();
+			if (w <= 0 || h <= 0) {
+				continue;
+			}
+			const Rect bounds(
+				sprite->GetX() - sprite->GetOx() + sprite->GetRenderOx(),
+				sprite->GetY() - sprite->GetOy() + sprite->GetRenderOy(),
+				w, h);
+			if (!RectsOverlap(bounds, clip)) {
+				continue;
+			}
+			sprite->Draw(*occluders);
+		} else if (auto* layer = dynamic_cast<TilemapSubLayer*>(drawable)) {
+			// Only tiles touching the clip are drawn/tested.
+			layer->DrawClipped(*occluders, clip);
+		}
+	}
+
+	for (int y = 0; y < VisibilityMaskHeight; ++y) {
+		for (int x = 0; x < VisibilityMaskWidth; ++x) {
+			const int sx = player_screen_x + x;
+			const int sy = player_screen_y + y;
+
+			bool blocked = false;
+			if (sx >= 0 && sx < Player::screen_width && sy >= 0 && sy < Player::screen_height) {
+				blocked = occluders->GetColorAt(sx, sy).alpha != 0;
+			}
+
+			if (!blocked) {
 				const int bit = x + y * VisibilityMaskWidth;
 				mask[bit / 8] |= static_cast<uint8_t>(1u << (bit % 8));
 			}
