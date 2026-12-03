@@ -72,6 +72,7 @@ struct DataPacketSlot
 		eventownership,//Send notification to client that they now own an event.
 		eventownershiprelease, //Send notification to client that client no longer owns an event, or request to release ownership.
 		eventownershipreleaseall, //Send notification to client that client no longer owns any events, or request to release all ownerships.
+		visibilitymask,
 		lastSlot //
 	};
 };

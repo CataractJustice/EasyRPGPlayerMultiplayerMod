@@ -535,6 +535,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/npcsync/eventwalkawaypacket.cpp
 	src/multiplayer/packets/npcsync/eventwalktowardspacket.h
 	src/multiplayer/packets/npcsync/eventwalktowardspacket.cpp
+	src/multiplayer/packets/visibilitymaskpacket.h
+	src/multiplayer/packets/visibilitymaskpacket.cpp
 	src/multiplayer/connection.h
 	src/multiplayer/init.cpp
 	src/multiplayer/credentials.h
@@ -559,6 +561,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/textbubble.cpp
 	src/multiplayer/nametagscache.h
 	src/multiplayer/nametagscache.cpp
+	src/multiplayer/sprite_visibility_mask.h
+	src/multiplayer/sprite_visibility_mask.cpp
 )
 
 # Multiplayer mod

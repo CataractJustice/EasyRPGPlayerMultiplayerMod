@@ -15,6 +15,8 @@
 #include "drawable_mgr.h"
 #include "scene.h"
 #include "chat_integrated.h"
+#include "sprite_visibility_mask.h"
+#include "packets/visibilitymaskpacket.h"
 
 #ifdef __EMSCRIPTEN__
 std::string getGameName()
@@ -166,6 +168,11 @@ void ChangeMap(int map)
 	Chat_Integrated::refresh();
 	Chat_Integrated::setStatusRoom(map);
 }
+
+SpriteVisibilityMask oldVisibilityMask;
+
+unsigned int visibilityChangeCounter = 0;
+
 void MultiplayerUpdate() 
 {
 	ConnectionUpdate();
@@ -174,6 +181,28 @@ void MultiplayerUpdate()
 	updateOwnNametag();
 	UpdateOwnTextBubbles();
 	Chat_Integrated::update();
+	visibilityChangeCounter++;
+	if(visibilityChangeCounter % 6 == 0) 
+	{
+		auto visibilityMask = BuildPlayerSpriteVisibilityMask();
+		if(visibilityMask.has_value()) 
+		{
+			if(oldVisibilityMask != visibilityMask.value()) 
+			{
+				oldVisibilityMask = visibilityMask.value();
+				OVisibilityMaskPacket visibilityMaskPacket((unsigned int*)visibilityMask.value().data());
+				sendMessage((unsigned char*)visibilityMask.value().data(), sizeof(visibilityMaskPacket));
+				Output::Debug("VISIBILITY CHANGED!");
+			}
+		}
+		else 
+		{
+			memset(oldVisibilityMask.data(), 255, oldVisibilityMask.size());
+			OVisibilityMaskPacket visibilityMaskPacket((unsigned int*)oldVisibilityMask.data());
+			sendMessage((unsigned char*)oldVisibilityMask.data(), sizeof(visibilityMaskPacket));
+			Output::Debug("No visibility generated.");
+		}
+	}
 }
 
 void MultiplayerClose() 
