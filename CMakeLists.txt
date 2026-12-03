@@ -537,8 +537,6 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/npcsync/eventwalkawaypacket.cpp
 	src/multiplayer/packets/npcsync/eventwalktowardspacket.h
 	src/multiplayer/packets/npcsync/eventwalktowardspacket.cpp
-	src/multiplayer/packets/visibilitymaskpacket.h
-	src/multiplayer/packets/visibilitymaskpacket.cpp
 	src/multiplayer/connection.h
 	src/multiplayer/init.cpp
 	src/multiplayer/credentials.h

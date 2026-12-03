@@ -10,7 +10,6 @@
 #include "packets/jumppacket.h"
 #include "packets/soundpacket.h"
 #include "packets/spritebitmappacket.h"
-#include "packets/visibilitymaskpacket.h"
 #include "packets/chatmsgpacket.h"
 #include "packets/hidespritepacket.h"
 #include "packets/transparencypacket.h"
@@ -370,35 +369,6 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		IEventZChangePacket zchange;
 		memcpy(&zchange, packetData, sizeof(IEventZChangePacket));
 		NpcSync::handleEventZChangePacket(packetHeader.ownerId, zchange.eventId, zchange.layer);
-	}
-	break;
-	case DataPacketSlot::visibilitymask:
-	{
-		if(!dataOwnerCharacter.get())
-			return;
-		if(sizeof(IVisibilityMaskPacket) != byteLength)
-			return;
-		IVisibilityMaskPacket visibilityMask;
-		memcpy(&visibilityMask, packetData, sizeof(IVisibilityMaskPacket));
-		dataOwnerCharacter->SetVisibilityMask(visibilityMask.mask);
-
-		// Fully visible (no occluded pixel) -> use the local player's Z.
-		// At least one occluded pixel -> draw above the top tile layer.
-		bool fullyVisible = true;
-		for (unsigned int pixel : visibilityMask.mask) {
-			if (pixel != 0xFFFFFFFFu) {
-				fullyVisible = false;
-				break;
-			}
-		}
-		if(fullyVisible) 
-		{
-			dataOwnerCharacter->SetLayer(Main_Data::game_player->GetLayer());
-		}
-		else 
-		{
-			dataOwnerCharacter->SetLayer(lcf::rpg::EventPage::Layers_above);
-		}
 	}
 	break;
 	default:
