@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0"
     />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#000000" />
@@ -12,13 +12,6 @@
     <style>
       :root {
         --color-gray: hsl(0 0% 55%);
-        --controls-size: clamp(3.5rem, 20vmin, 5.5rem);
-        --controls-opacity: 0.4;
-        --controls-fade: 80ms;
-      }
-
-      html {
-        touch-action: none;
       }
 
       body {
@@ -26,9 +19,6 @@
         font-family: system-ui, sans-serif;
         color: white;
         background: black;
-        -webkit-touch-callout: none;
-        -webkit-user-select: none;
-        user-select: none;
       }
 
       #boot {
@@ -59,8 +49,8 @@
 
       #controls {
         position: fixed;
-        top: calc(env(safe-area-inset-top) + 0.5rem);
-        right: calc(env(safe-area-inset-right) + 0.5rem);
+        top: 0.5rem;
+        right: 0.5rem;
         z-index: 10;
         display: flex;
         gap: 0.25rem;
@@ -118,127 +108,9 @@
         object-fit: contain !important;
       }
 
-      @media (hover: none), (pointer: coarse) {
-        #controls button {
-          min-block-size: 44px;
-        }
-
-        #controls {
-          gap: 0.625rem;
-        }
-
-        #viewport {
-          position: fixed;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100dvh;
-          display: grid;
-          grid-template-areas:
-            "screen screen"
-            "dpad apad";
-          grid-template-rows: minmax(0, 1fr) auto;
-          grid-template-columns: 1fr 1fr;
-        }
-
-        #canvas {
-          position: static;
-          grid-area: screen;
-          object-fit: contain;
-          transform: none;
-        }
-
-        #dpad,
-        #apad {
-          align-self: center;
-        }
-
-        #dpad {
-          grid-area: dpad;
-          padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom))
-            calc(0.75rem + env(safe-area-inset-left));
-        }
-
-        #apad {
-          grid-area: apad;
-          justify-self: end;
-          padding: 0.75rem calc(0.75rem + env(safe-area-inset-right))
-            calc(0.75rem + env(safe-area-inset-bottom)) 0;
-        }
-
-        @media (orientation: landscape) {
-          #viewport {
-            grid-template-areas: "dpad screen apad";
-            grid-template-rows: minmax(0, 1fr);
-            grid-template-columns: auto minmax(0, 1fr) auto;
-          }
-
-          #dpad {
-            padding: 0 0.75rem 0 calc(0.75rem + env(safe-area-inset-left));
-          }
-
-          #apad {
-            padding: 0 calc(0.75rem + env(safe-area-inset-right)) 0 0.75rem;
-          }
-        }
-      }
-
-      #dpad svg {
-        width: calc(2 * var(--controls-size));
-        height: calc(2 * var(--controls-size));
-        fill: var(--color-gray);
-      }
-
-      #apad > * {
-        width: var(--controls-size);
-        height: var(--controls-size);
-        background-color: var(--color-gray);
-        border-radius: 50%;
-      }
-
-      #apad > :first-child {
-        margin-left: var(--controls-size);
-      }
-
-      #dpad svg > *,
-      #apad > * {
-        opacity: var(--controls-opacity);
-        transition:
-          opacity var(--controls-fade) ease,
-          scale 80ms ease;
-      }
-
-      #dpad path {
-        transform-box: fill-box;
-        transform-origin: center;
-      }
-
-      #dpad path.active,
-      #apad > .active {
-        opacity: 1;
-        scale: 0.94;
-      }
-
-      /* Idle dims the whole deck by flipping the shared opacity var */
-      body.controls-idle {
-        --controls-opacity: 0.2;
-        --controls-fade: 500ms;
-      }
-
-      body.gamepad-connected #dpad,
-      body.gamepad-connected #apad {
-        display: none;
-      }
-
-      @media (hover: hover) and (pointer: fine) {
-        #apad,
-        #dpad {
-          display: none;
-        }
-
-        #controls button:hover {
-          opacity: 1;
-        }
+      #viewport {
+        position: fixed;
+        inset: 0;
       }
     </style>
   </head>
@@ -294,36 +166,6 @@
 
       <canvas id="canvas" tabindex="-1"></canvas>
 
-      <div id="dpad" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
-          <path
-            id="dpad-up"
-            data-key="ArrowUp"
-            d="M48,5.8C48,2.5,45.4,0,42,0H29.9C26.6,0,24,2.4,24,5.8V24h24V5.8z"
-          />
-          <path
-            id="dpad-right"
-            data-key="ArrowRight"
-            d="M66.2,24H48v24h18.2c3.3,0,5.8-2.7,5.8-6V29.9C72,26.5,69.5,24,66.2,24z"
-          />
-          <path
-            id="dpad-down"
-            data-key="ArrowDown"
-            d="M24,66.3c0,3.3,2.6,5.7,5.9,5.7H42c3.3,0,6-2.4,6-5.7V48H24V66.3z"
-          />
-          <path
-            id="dpad-left"
-            data-key="ArrowLeft"
-            d="M5.7,24C2.4,24,0,26.5,0,29.9V42c0,3.3,2.3,6,5.7,6H24V24H5.7z"
-          />
-          <rect id="dpad-center" x="24" y="24" width="24" height="24" />
-        </svg>
-      </div>
-
-      <div id="apad" aria-hidden="true">
-        <div id="apad-enter" data-key="Enter"></div>
-        <div id="apad-escape" data-key="Escape"></div>
-      </div>
     </div>
 
     {{{ SCRIPT }}}
@@ -334,9 +176,6 @@
         document.title = `${gameId} – EasyRPG Player`;
       }
 
-      const hasTouchscreen = window.matchMedia(
-        "(hover: none), (pointer: coarse)",
-      ).matches;
       const preventNativeKeys = [
         "ArrowUp",
         "ArrowDown",
@@ -349,23 +188,8 @@
         "F7",
         "F12",
       ];
-      /** @type {Map<string, string>} */
-      const keyByControlId = new Map();
-      /**
-       * Pointers that started on a control and may slide between them
-       * @type {Set<number>}
-       */
-      const engagedPointers = new Set();
-      /**
-       * Control element id currently pressed by each engaged pointer
-       * @type {Map<number, string>}
-       */
-      const pressedControls = new Map();
       const viewport = document.getElementById("viewport");
       const canvas = document.getElementById("canvas");
-      /** @type {Set<number>} */
-      const connectedGamepads = new Set();
-      let controlsIdleTimeoutId;
 
       // Launch the Player; it reads the game from the query string itself
       window.addEventListener("load", async () => {
@@ -408,12 +232,6 @@
         }
       });
       canvas.addEventListener("click", () => canvas.focus());
-
-      // Buttons grab focus when clicked and would swallow the arrow keys;
-      // hand it back so keyboard input keeps reaching the game
-      document
-        .getElementById("controls")
-        .addEventListener("click", () => canvas.focus({ preventScroll: true }));
 
       /**
        * Fullscreen provided by the embedding page, if any. With the integrated
@@ -466,162 +284,16 @@
       document.addEventListener("fullscreenchange", onFullscreenChange);
       hostDocument?.addEventListener("fullscreenchange", onFullscreenChange);
 
-      if (hasTouchscreen) {
-        for (const button of document.querySelectorAll("[data-key]")) {
-          bindKey(button, button.dataset.key);
-        }
-        wakeTouchControls();
-      } else {
-        // Stop the browser's default for keys the game uses
-        window.addEventListener("keydown", (event) => {
-          if (preventNativeKeys.includes(event.key)) {
-            event.preventDefault();
-          }
-        });
-
-        canvas.addEventListener("contextmenu", (event) => {
+      // Stop the browser's default for keys the game uses.
+      window.addEventListener("keydown", (event) => {
+        if (preventNativeKeys.includes(event.key)) {
           event.preventDefault();
-        });
-      }
-
-      window.addEventListener("gamepadconnected", (event) => {
-        connectedGamepads.add(event.gamepad.index);
-        updateTouchControlsVisibility();
-      });
-      window.addEventListener("gamepaddisconnected", (event) => {
-        connectedGamepads.delete(event.gamepad.index);
-        updateTouchControlsVisibility();
-      });
-
-      // The wake lock is released whenever the tab gets hidden, so it has
-      // to be re-requested every time the player becomes visible again
-      requestWakeLock();
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          requestWakeLock();
         }
       });
 
-      /**
-       * Simulate a physical keyboard event on the Emscripten canvas
-       *
-       * @param {string} eventType "keydown" or "keyup"
-       * @param {string} code Physical key code to simulate (e.g. "ArrowUp")
-       */
-      function simulateKeyboardEvent(eventType, code) {
-        canvas.dispatchEvent(
-          new KeyboardEvent(eventType, { code, bubbles: true }),
-        );
-      }
-
-      /**
-       * Bind a touch control element to the key it simulates
-       *
-       * @param {HTMLElement} element
-       * @param {string} key Key code to dispatch, e.g. "ArrowUp"
-       */
-      function bindKey(element, key) {
-        keyByControlId.set(element.id, key);
-
-        element.addEventListener("pointerdown", (event) => {
-          event.preventDefault();
-          engagedPointers.add(event.pointerId);
-          pressControl(event.pointerId, element.id);
-
-          // Touch input captures implicitly; mouse and pen need an
-          // explicit capture so the gesture keeps firing on this element
-          try {
-            element.setPointerCapture(event.pointerId);
-          } catch {}
-        });
-
-        // Slide between controls without lifting the pointer
-        element.addEventListener("pointermove", (event) => {
-          if (!engagedPointers.has(event.pointerId)) return;
-
-          const targetId = document.elementFromPoint(
-            event.clientX,
-            event.clientY,
-          )?.id;
-          if (targetId === pressedControls.get(event.pointerId)) return;
-
-          if (targetId && keyByControlId.has(targetId)) {
-            pressControl(event.pointerId, targetId);
-          } else {
-            releaseControl(event.pointerId);
-          }
-        });
-
-        for (const eventType of ["pointerup", "pointercancel"]) {
-          element.addEventListener(eventType, (event) => {
-            engagedPointers.delete(event.pointerId);
-            releaseControl(event.pointerId);
-          });
-        }
-      }
-
-      /**
-       * Press a control, releasing whatever the pointer held before
-       *
-       * @param {number} pointerId Pointer pressing the control
-       * @param {string} elementId Element id of the control to press
-       */
-      function pressControl(pointerId, elementId) {
-        releaseControl(pointerId);
-        wakeTouchControls();
-
-        pressedControls.set(pointerId, elementId);
-        simulateKeyboardEvent("keydown", keyByControlId.get(elementId));
-        document.getElementById(elementId).classList.add("active");
-      }
-
-      /**
-       * Release the control held by a pointer, unless another pointer
-       * still presses the same control
-       *
-       * @param {number} pointerId Pointer to release
-       */
-      function releaseControl(pointerId) {
-        const elementId = pressedControls.get(pointerId);
-        if (!elementId) return;
-
-        wakeTouchControls();
-        pressedControls.delete(pointerId);
-        if ([...pressedControls.values()].includes(elementId)) return;
-
-        simulateKeyboardEvent("keyup", keyByControlId.get(elementId));
-        document.getElementById(elementId).classList.remove("active");
-      }
-
-      function updateTouchControlsVisibility() {
-        document.body.classList.toggle(
-          "gamepad-connected",
-          connectedGamepads.size > 0,
-        );
-      }
-
-      /**
-       * Light up the touch controls and dim them again after a few
-       * seconds without input
-       */
-      function wakeTouchControls() {
-        document.body.classList.remove("controls-idle");
-        clearTimeout(controlsIdleTimeoutId);
-        controlsIdleTimeoutId = setTimeout(() => {
-          // Keep the controls lit while something is still pressed
-          if (pressedControls.size > 0) {
-            wakeTouchControls();
-            return;
-          }
-          document.body.classList.add("controls-idle");
-        }, 3000);
-      }
-
-      async function requestWakeLock() {
-        try {
-          await navigator.wakeLock?.request("screen");
-        } catch {}
-      }
+      canvas.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+      });
     </script>
   </body>
 </html>
