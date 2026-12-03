@@ -54,11 +54,11 @@ namespace NpcSync {
 	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y);
 
 	// Stores the layer of an event sent by a player. Called when receiving an event layer change packet.
-	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint16_t layer);
+	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint8_t layer);
 	// Sends the layer change notification for an event to the map.
-	void sendEventZChange(uint16_t eventId, uint16_t layer);
+	void sendEventZChange(uint16_t eventId, uint8_t layer);
 	// Returns the layer of an event for a specific player, or std::nullopt if unknown.
-	std::optional<uint16_t> getEventLayer(uint64_t playerId, uint16_t eventId);
+	std::optional<uint8_t> getEventLayer(uint64_t playerId, uint16_t eventId);
 	// Returns all event layers for a specific player (eventId -> layer).
-	const std::unordered_map<uint16_t, uint16_t>& getEventLayersForPlayer(uint64_t playerId);
+	const std::unordered_map<uint16_t, uint8_t>& getEventLayersForPlayer(uint64_t playerId);
 }

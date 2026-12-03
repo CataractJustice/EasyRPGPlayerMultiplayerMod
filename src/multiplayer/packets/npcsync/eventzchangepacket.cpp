@@ -1,6 +1,6 @@
 #include "eventzchangepacket.h"
 
-OEventZChangePacket::OEventZChangePacket(unsigned short eventId, unsigned short layer) : ODataPacket()
+OEventZChangePacket::OEventZChangePacket(unsigned short eventId, unsigned char layer) : ODataPacket()
 {
 	this->eventId = eventId;
 	this->layer = layer;

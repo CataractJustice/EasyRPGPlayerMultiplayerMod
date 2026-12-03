@@ -24,7 +24,7 @@ namespace NpcSync {
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveTowards;
 	std::unordered_map<uint16_t, std::pair<int16_t, int16_t>> eventPositions;
 	// Event layers per player: playerId -> (eventId -> layer)
-	std::unordered_map<uint64_t, std::unordered_map<uint16_t, uint16_t>> eventLayers;
+	std::unordered_map<uint64_t, std::unordered_map<uint16_t, uint8_t>> eventLayers;
 
 	void update() 
 	{
@@ -244,18 +244,18 @@ namespace NpcSync {
 		eventPositions[eventId] = std::make_pair(x, y);
 	}
 
-	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint16_t layer)
+	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint8_t layer)
 	{
 		eventLayers[playerId][eventId] = layer;
 	}
 
-	void sendEventZChange(uint16_t eventId, uint16_t layer)
+	void sendEventZChange(uint16_t eventId, uint8_t layer)
 	{
 		OEventZChangePacket packet(eventId, layer);
 		sendMessage((unsigned char*)&packet, sizeof(packet));
 	}
 
-	std::optional<uint16_t> getEventLayer(uint64_t playerId, uint16_t eventId)
+	std::optional<uint8_t> getEventLayer(uint64_t playerId, uint16_t eventId)
 	{
 		auto playerIt = eventLayers.find(playerId);
 		if(playerIt == eventLayers.end()) 
@@ -270,9 +270,9 @@ namespace NpcSync {
 		return eventIt->second;
 	}
 
-	const std::unordered_map<uint16_t, uint16_t>& getEventLayersForPlayer(uint64_t playerId)
+	const std::unordered_map<uint16_t, uint8_t>& getEventLayersForPlayer(uint64_t playerId)
 	{
-		static const std::unordered_map<uint16_t, uint16_t> empty;
+		static const std::unordered_map<uint16_t, uint8_t> empty;
 		auto it = eventLayers.find(playerId);
 		if(it == eventLayers.end()) 
 		{

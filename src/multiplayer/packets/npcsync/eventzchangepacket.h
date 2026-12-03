@@ -4,12 +4,12 @@
 struct IEventZChangePacket : IDataPacket
 {
 	unsigned short eventId;
-	unsigned short layer;
+	unsigned char layer;
 };
 
 struct OEventZChangePacket : ODataPacket
 {
 	unsigned short eventId;
-	unsigned short layer;
-	OEventZChangePacket(unsigned short eventId, unsigned short layer);
+	unsigned char layer;
+	OEventZChangePacket(unsigned short eventId, unsigned char layer);
 };

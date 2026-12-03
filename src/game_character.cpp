@@ -1343,7 +1343,7 @@ void Game_Character::SetActive(bool active) {
 void Game_Character::SetLayer(int new_layer) {
 	if(GetType() == Type::Event && data()->layer != new_layer) 
 	{
-		NpcSync::sendEventZChange(dynamic_cast<Game_Event*>(this)->GetId(), static_cast<unsigned short>(new_layer));
+		NpcSync::sendEventZChange(dynamic_cast<Game_Event*>(this)->GetId(), static_cast<unsigned char>(new_layer));
 	}
 	data()->layer = new_layer;
 }
