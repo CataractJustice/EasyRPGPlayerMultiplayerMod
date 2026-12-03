@@ -61,4 +61,8 @@ namespace NpcSync {
 	std::optional<uint8_t> getEventLayer(uint64_t playerId, uint16_t eventId);
 	// Returns all event layers for a specific player (eventId -> layer).
 	const std::unordered_map<uint16_t, uint8_t>& getEventLayersForPlayer(uint64_t playerId);
+	// Removes stored event layers for a player (e.g. when they leave the map).
+	void clearPlayerEventLayers(uint64_t playerId);
+	// Updates per-frame sprite occlusion between Game_Events and MultiplayerCharacters.
+	void updateOcclusion();
 }

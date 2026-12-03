@@ -14,6 +14,9 @@
 #include "connection.h"
 #include "settings.h"
 #include "game_event.h"
+#include "game_map.h"
+#include "game_player.h"
+#include "main_data.h"
 
 namespace NpcSync {
 
@@ -279,6 +282,52 @@ namespace NpcSync {
 			return empty;
 		}
 		return it->second;
+	}
+
+	void clearPlayerEventLayers(uint64_t playerId)
+	{
+		eventLayers.erase(playerId);
+	}
+
+	void updateOcclusion()
+	{
+		for (Game_Event& ev : Game_Map::GetEvents()) {
+			ev.ResetOcclusion();
+		}
+		for (const auto& [playerId, mpChar] : MultiplayerCharacter::characters) {
+			if (mpChar) {
+				mpChar->ResetOcclusion();
+			}
+		}
+
+		if (!Main_Data::game_player) {
+			return;
+		}
+
+		const int playerLayer = Main_Data::game_player->GetLayer();
+
+		for (const auto& [playerId, mpChar] : MultiplayerCharacter::characters) {
+			if (!mpChar || !mpChar->IsConfirmed() || !mpChar->IsVisible()) {
+				continue;
+			}
+
+			for (Game_Event& ev : Game_Map::GetEvents()) {
+				if (!ev.IsVisible() || ev.GetId() <= 0) {
+					continue;
+				}
+
+				const std::optional<uint8_t> remoteEventLayer = getEventLayer(playerId, static_cast<uint16_t>(ev.GetId()));
+				if (!remoteEventLayer) {
+					continue;
+				}
+
+				if (*remoteEventLayer == lcf::rpg::EventPage::Layers_below) {
+					ev.OccludeBy(mpChar.get());
+				} else if (*remoteEventLayer == lcf::rpg::EventPage::Layers_above) {
+					mpChar->OccludeBy(&ev);
+				}
+			}
+		}
 	}
 
 	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY) 

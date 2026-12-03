@@ -156,6 +156,7 @@ void Scene_Map::Suspend(SceneType next_scene) {
 
 void Scene_Map::UpdateGraphics() {
 	spriteset->Update();
+	NpcSync::updateOcclusion();
 }
 
 void Scene_Map::TransitionIn(SceneType prev_scene) {

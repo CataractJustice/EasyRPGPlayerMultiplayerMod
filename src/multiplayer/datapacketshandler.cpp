@@ -364,11 +364,13 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	break;
 	case DataPacketSlot::eventzchange:
 	{
+		Output::Debug("Z change packet.");
 		if(sizeof(IEventZChangePacket) != byteLength)
 			return;
 		IEventZChangePacket zchange;
 		memcpy(&zchange, packetData, sizeof(IEventZChangePacket));
 		NpcSync::handleEventZChangePacket(packetHeader.ownerId, zchange.eventId, zchange.layer);
+		Output::Debug("Z change packet confirmed.");
 	}
 	break;
 	default:
