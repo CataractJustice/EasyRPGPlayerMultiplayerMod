@@ -13,7 +13,6 @@
 #include <cstdint>
 #include "textbubble.h"
 #include "nametags.h"
-#include "sprite_visibility_mask.h"
 
 class MultiplayerCharacter : public Game_PlayerBase
 {
@@ -31,11 +30,6 @@ private:
 	void OnSystemGraphicReady(FileRequestResult* result);
 
 	bool confirmed = false;
-
-	// Visibility mask received from the owner: bit set = pixel is visible (not
-	// occluded on the owner's screen). Used to cull occluded sprite pixels.
-	SpriteVisibilityMask visibility_mask{};
-	bool has_visibility_mask = false;
 
 public:
 	inline void Confirm() { confirmed = true; }
@@ -78,10 +72,6 @@ public:
 
 	void SetNametag(const std::string& nametag);
 	inline const std::string& GetNametag() const { return this->nametag; }
-
-	// Stores a 24x32 visibility mask (24 unsigned ints, 96 bytes) used to cull
-	// occluded pixels of this character's sprite.
-	void SetVisibilityMask(const unsigned int* mask);
 
 	static void UpdateCharacters();
 	static void ClearCharacters();

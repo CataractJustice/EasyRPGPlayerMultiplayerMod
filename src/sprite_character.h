@@ -20,9 +20,11 @@
 
 // Headers
 #include "sprite.h"
+#include <cstdint>
+#include <pixman.h>
 #include <string>
+#include <vector>
 #include "async_handler.h"
-#include "multiplayer/sprite_visibility_mask.h"
 
 class Game_Character;
 class FileRequestAsync;
@@ -41,6 +43,7 @@ public:
 	 * @param y_offset Y Render offset when being a clone
 	 */
 	Sprite_Character(Game_Character* character, int x_offset = 0, int y_offset = 0);
+	~Sprite_Character() override;
 
 	void Draw(Bitmap& dst) override;
 
@@ -56,15 +59,21 @@ public:
 	void SetFadeAlpha(int alpha) { fade_alpha = alpha; }
 
 	/**
-	 * Multiplayer: sets an optional visibility mask used to cull (skip) the
-	 * occluded pixels of the sprite frame. Pass nullptr to disable culling.
-	 * The mask only applies to 24x32 frames; other frame sizes ignore it.
-	 * The pointed-to mask must outlive the sprite or be reset with nullptr.
+	 * Accumulates occlusion onto this sprite from the given occluding sprite.
+	 * Exits early if this sprite is already drawn below the occluder or if
+	 * their screen-space bounding boxes do not intersect.
 	 */
-	void SetCullMask(const SpriteVisibilityMask* mask);
+	void OccludeBy(Sprite_Character& occluder);
 
-	/** Forces the cached masked frame to be rebuilt on the next draw. */
-	void InvalidateCullBitmap();
+	/**
+	 * Clears any accumulated occlusion on this sprite, restoring full visibility.
+	 */
+	void ResetOcclusion();
+
+	/**
+	 * Updates the attached character pointer when Game_Character is moved or destroyed.
+	 */
+	void OnCharacterMoved(Game_Character* new_character);
 
 	/**
 	 * Gets game character.
@@ -114,16 +123,25 @@ private:
 	bool refresh_bitmap = false;
 	int fade_alpha = 255;
 
-	const SpriteVisibilityMask* cull_mask = nullptr;
-	BitmapRef cull_bitmap;
-	Rect cull_bitmap_src_rect;
-	bool cull_bitmap_valid = false;
+	std::vector<uint8_t> occlusion_mask;
+	std::vector<pixman_box32_t> region_boxes;
+	pixman_region32_t local_visible_region{};
+	pixman_region32_t draw_clip_region{};
+	int mask_width = 0;
+	int mask_height = 0;
+	int visible_pixel_count = 0;
+	bool has_occlusion = false;
+	bool occlusion_region_dirty = false;
+
+	bool SyncGraphicIfNeeded();
+	bool IsDrawnBelow(const Sprite_Character& occluder) const;
+	bool ComputeScreenGeometry(Rect& out_src_rect, Rect& out_screen_bounds) const;
+	void ResizeOcclusionMask(int new_width, int new_height);
+	void RebuildLocalVisibleRegion();
+	bool PrepareClipRegion(const Rect& dst_rect, const Rect& canvas_rect);
 
 	void OnTileSpriteReady(FileRequestResult*);
 	void OnCharSpriteReady(FileRequestResult*);
-
-	/** Rebuilds the masked frame bitmap when the cull mask or frame changed. */
-	void UpdateCullBitmap();
 
 	FileRequestBinding request_id;
 };

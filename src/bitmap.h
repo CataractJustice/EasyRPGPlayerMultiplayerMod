@@ -617,6 +617,16 @@ public:
 	int bpp() const;
 	int pitch() const;
 
+	const DynamicFormat& GetFormat() const;
+
+	/**
+	 * Sets or clears a destination clip region on this bitmap.
+	 * Pass nullptr to clear the clip region.
+	 *
+	 * @param region pixman region in destination pixel coordinates, or nullptr
+	 */
+	void SetClipRegion(pixman_region32_t* region);
+
 	FontRef GetFont() const;
 	void SetFont(FontRef font);
 
@@ -731,6 +741,10 @@ inline void Bitmap::SetFont(FontRef font) {
 
 inline int Bitmap::GetOriginalBpp() const {
 	return original_bpp;
+}
+
+inline const DynamicFormat& Bitmap::GetFormat() const {
+	return format;
 }
 
 #endif

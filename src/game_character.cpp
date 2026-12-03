@@ -18,6 +18,7 @@
 // Headers
 #include "audio.h"
 #include "game_character.h"
+#include "sprite_character.h"
 #include "game_map.h"
 #include "game_player.h"
 #include "game_switches.h"
@@ -31,6 +32,7 @@
 #include "util_macro.h"
 #include "output.h"
 #include "rand.h"
+#include <algorithm>
 #include <cmath>
 #include <cassert>
 #include <limits>
@@ -50,6 +52,105 @@
 Game_Character::Game_Character(Type type, lcf::rpg::SaveMapEventBase* d) :
 	_type(type), _data(d)
 {
+}
+
+Game_Character::~Game_Character() {
+	DetachAllSprites();
+}
+
+Game_Character::Game_Character(Game_Character&& o) noexcept :
+	original_move_frequency(o.original_move_frequency),
+	_type(o._type),
+	_data(o._data),
+	sprites(std::move(o.sprites))
+{
+	for (Sprite_Character* s : sprites) {
+		if (s) {
+			s->OnCharacterMoved(this);
+		}
+	}
+}
+
+Game_Character& Game_Character::operator=(const Game_Character& o) {
+	if (this != &o) {
+		original_move_frequency = o.original_move_frequency;
+		_type = o._type;
+		_data = o._data;
+	}
+	return *this;
+}
+
+Game_Character& Game_Character::operator=(Game_Character&& o) noexcept {
+	if (this != &o) {
+		DetachAllSprites();
+		original_move_frequency = o.original_move_frequency;
+		_type = o._type;
+		_data = o._data;
+		sprites = std::move(o.sprites);
+		for (Sprite_Character* s : sprites) {
+			if (s) {
+				s->OnCharacterMoved(this);
+			}
+		}
+	}
+	return *this;
+}
+
+void Game_Character::RegisterSprite(Sprite_Character* sprite) {
+	if (!sprite) {
+		return;
+	}
+	if (std::find(sprites.begin(), sprites.end(), sprite) == sprites.end()) {
+		sprites.push_back(sprite);
+	}
+}
+
+void Game_Character::UnregisterSprite(Sprite_Character* sprite) {
+	auto it = std::find(sprites.begin(), sprites.end(), sprite);
+	if (it != sprites.end()) {
+		sprites.erase(it);
+	}
+}
+
+void Game_Character::DetachAllSprites() {
+	for (Sprite_Character* s : sprites) {
+		if (s) {
+			s->OnCharacterMoved(nullptr);
+		}
+	}
+	sprites.clear();
+}
+
+void Game_Character::OccludeBy(const Game_Character* occluder) {
+	if (!occluder || occluder == this) {
+		return;
+	}
+	if (sprites.empty() || occluder->sprites.empty()) {
+		return;
+	}
+	if (!IsVisible() || !occluder->IsVisible()) {
+		return;
+	}
+
+	for (Sprite_Character* dst_sprite : sprites) {
+		if (!dst_sprite) {
+			continue;
+		}
+		for (Sprite_Character* src_sprite : occluder->sprites) {
+			if (!src_sprite) {
+				continue;
+			}
+			dst_sprite->OccludeBy(*src_sprite);
+		}
+	}
+}
+
+void Game_Character::ResetOcclusion() {
+	for (Sprite_Character* sprite : sprites) {
+		if (sprite) {
+			sprite->ResetOcclusion();
+		}
+	}
 }
 
 void Game_Character::SanitizeData(std::string_view name) {

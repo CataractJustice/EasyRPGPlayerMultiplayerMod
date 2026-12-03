@@ -622,6 +622,12 @@ int Bitmap::pitch() const {
 	return pixman_image_get_stride(bitmap.get());
 }
 
+void Bitmap::SetClipRegion(pixman_region32_t* region) {
+	if (bitmap) {
+		pixman_image_set_clip_region32(bitmap.get(), region);
+	}
+}
+
 namespace {
 	PixmanImagePtr CreateMask(Opacity const& opacity, Rect const& src_rect, Transform const* pxform = nullptr) {
 		if (opacity.IsOpaque()) {
