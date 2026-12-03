@@ -63,7 +63,8 @@ public:
 	 * Exits early if this sprite is already drawn below the occluder or if
 	 * their screen-space bounding boxes do not intersect.
 	 */
-	void OccludeBy(Sprite_Character& occluder);
+	/** force: hide even when the draw order already puts this sprite below the occluder */
+	void OccludeBy(Sprite_Character& occluder, bool force = false);
 
 	/**
 	 * Clears any accumulated occlusion on this sprite, restoring full visibility.

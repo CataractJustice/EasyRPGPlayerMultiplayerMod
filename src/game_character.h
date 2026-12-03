@@ -938,7 +938,7 @@ public:
 	 *
 	 * @param occluder character whose sprite should occlude this character
 	 */
-	void OccludeBy(const Game_Character* occluder);
+	void OccludeBy(const Game_Character* occluder, bool force = false);
 
 	/**
 	 * Restores all pixels of this character's sprite(s) to their default

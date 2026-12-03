@@ -121,7 +121,7 @@ void Game_Character::DetachAllSprites() {
 	sprites.clear();
 }
 
-void Game_Character::OccludeBy(const Game_Character* occluder) {
+void Game_Character::OccludeBy(const Game_Character* occluder, bool force) {
 	if (!occluder || occluder == this) {
 		return;
 	}
@@ -140,7 +140,7 @@ void Game_Character::OccludeBy(const Game_Character* occluder) {
 			if (!src_sprite) {
 				continue;
 			}
-			dst_sprite->OccludeBy(*src_sprite);
+			dst_sprite->OccludeBy(*src_sprite, force);
 		}
 	}
 }
@@ -1442,7 +1442,12 @@ void Game_Character::SetActive(bool active) {
 }
 
 void Game_Character::SetLayer(int new_layer) {
-	if(new_layer != data()->layer)
-		NpcSync::sendEventZChange(dynamic_cast<Game_Event*>(this)->GetId(), static_cast<unsigned char>(new_layer));
+	// Only real events report their layer. Players and multiplayer characters
+	// are not Game_Event, so the cast is null for them.
+	if (new_layer != data()->layer) {
+		if (auto* event = dynamic_cast<Game_Event*>(this)) {
+			NpcSync::sendEventZChange(event->GetId(), static_cast<unsigned char>(new_layer));
+		}
+	}
 	data()->layer = new_layer;
 }

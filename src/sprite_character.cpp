@@ -342,7 +342,7 @@ bool Sprite_Character::PrepareClipRegion(const Rect& dst_rect, const Rect& canva
 	return pixman_region32_not_empty(&draw_clip_region) != 0;
 }
 
-void Sprite_Character::OccludeBy(Sprite_Character& occluder) {
+void Sprite_Character::OccludeBy(Sprite_Character& occluder, bool force) {
 	if (&occluder == this || !character || !occluder.character) {
 		return;
 	}
@@ -362,7 +362,7 @@ void Sprite_Character::OccludeBy(Sprite_Character& occluder) {
 
 	// Drawing-order early-out: if this sprite is already drawn below the occluder,
 	// normal rendering naturally draws the occluder on top.
-	if (IsDrawnBelow(occluder)) {
+	if (!force && IsDrawnBelow(occluder)) {
 		return;
 	}
 

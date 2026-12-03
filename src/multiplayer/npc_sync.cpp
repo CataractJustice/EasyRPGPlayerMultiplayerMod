@@ -321,10 +321,22 @@ namespace NpcSync {
 					continue;
 				}
 
+				bool mpCharOnTop;
 				if (*remoteEventLayer == lcf::rpg::EventPage::Layers_below) {
-					ev.OccludeBy(mpChar.get());
+					mpCharOnTop = true;
 				} else if (*remoteEventLayer == lcf::rpg::EventPage::Layers_above) {
-					mpChar->OccludeBy(&ev);
+					mpCharOnTop = false;
+				} else {
+					// Same layer for the other player: sorted by position like the player (Y, then X)
+					const int mpY = mpChar->GetScreenY(false);
+					const int evY = ev.GetScreenY(false);
+					mpCharOnTop = mpY > evY || (mpY == evY && mpChar->GetScreenX() >= ev.GetScreenX());
+				}
+				// Forced: the other player sees these layers, whatever our own drawing order says
+				if (mpCharOnTop) {
+					ev.OccludeBy(mpChar.get(), true);
+				} else {
+					mpChar->OccludeBy(&ev, true);
 				}
 			}
 		}
