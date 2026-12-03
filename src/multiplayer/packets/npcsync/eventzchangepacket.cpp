@@ -1,9 +1,9 @@
 #include "eventzchangepacket.h"
 
-OEventZChangePacket::OEventZChangePacket(unsigned short eventId) : ODataPacket()
+OEventZChangePacket::OEventZChangePacket(unsigned short eventId, unsigned short layer) : ODataPacket()
 {
 	this->eventId = eventId;
+	this->layer = layer;
 	this->slot = DataPacketSlot::eventzchange;
-	//Routing and storage should be handled by npc sync server module.
 	this->flags = 0;
 }

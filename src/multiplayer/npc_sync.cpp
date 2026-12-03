@@ -23,9 +23,8 @@ namespace NpcSync {
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveAwayFrom; 
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveTowards;
 	std::unordered_map<uint16_t, std::pair<int16_t, int16_t>> eventPositions;
-	// Events that have crossed the below/above layer boundary (in either
-	// direction) at least once. Only these are considered occluders.
-	std::unordered_set<uint16_t> occluderEvents;
+	// Event layers per player: playerId -> (eventId -> layer)
+	std::unordered_map<uint64_t, std::unordered_map<uint16_t, uint16_t>> eventLayers;
 
 	void update() 
 	{
@@ -83,7 +82,7 @@ namespace NpcSync {
 		currentMoveTypes.clear();
 		eventsPlayersToMoveAwayFrom.clear();
 		eventsPlayersToMoveTowards.clear();
-		occluderEvents.clear();
+		eventLayers.clear();
 	}
 
 	void setEventMoveType(uint16_t eventId, int moveType) 
@@ -245,20 +244,41 @@ namespace NpcSync {
 		eventPositions[eventId] = std::make_pair(x, y);
 	}
 
-	void handleEventZChangePacket(uint16_t eventId)
+	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint16_t layer)
 	{
-		occluderEvents.insert(eventId);
+		eventLayers[playerId][eventId] = layer;
 	}
 
-	void sendEventZChange(uint16_t eventId)
+	void sendEventZChange(uint16_t eventId, uint16_t layer)
 	{
-		OEventZChangePacket packet(eventId);
+		OEventZChangePacket packet(eventId, layer);
 		sendMessage((unsigned char*)&packet, sizeof(packet));
 	}
 
-	bool isEventOccluder(uint16_t eventId)
+	std::optional<uint16_t> getEventLayer(uint64_t playerId, uint16_t eventId)
 	{
-		return occluderEvents.find(eventId) != occluderEvents.end();
+		auto playerIt = eventLayers.find(playerId);
+		if(playerIt == eventLayers.end()) 
+		{
+			return std::nullopt;
+		}
+		auto eventIt = playerIt->second.find(eventId);
+		if(eventIt == playerIt->second.end()) 
+		{
+			return std::nullopt;
+		}
+		return eventIt->second;
+	}
+
+	const std::unordered_map<uint16_t, uint16_t>& getEventLayersForPlayer(uint64_t playerId)
+	{
+		static const std::unordered_map<uint16_t, uint16_t> empty;
+		auto it = eventLayers.find(playerId);
+		if(it == eventLayers.end()) 
+		{
+			return empty;
+		}
+		return it->second;
 	}
 
 	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY) 

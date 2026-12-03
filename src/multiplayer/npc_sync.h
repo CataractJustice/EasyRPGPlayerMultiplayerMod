@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <utility>
+#include <optional>
+#include <unordered_map>
 
 class MultiplayerCharacter;
 class Game_Event;
@@ -51,11 +53,12 @@ namespace NpcSync {
 	void handlePacketEventToMoveRandomly(uint16_t eventId, uint64_t playerId);
 	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y);
 
-	// Marks an event as having crossed the below/above layer boundary (in
-	// either direction) at least once. Only such events are treated as occluders.
-	void handleEventZChangePacket(uint16_t eventId);
-	// Sends the Z-layer change notification for an event to the map.
-	void sendEventZChange(uint16_t eventId);
-	// Returns true when the event has crossed the below/above layer boundary.
-	bool isEventOccluder(uint16_t eventId);
+	// Stores the layer of an event sent by a player. Called when receiving an event layer change packet.
+	void handleEventZChangePacket(uint64_t playerId, uint16_t eventId, uint16_t layer);
+	// Sends the layer change notification for an event to the map.
+	void sendEventZChange(uint16_t eventId, uint16_t layer);
+	// Returns the layer of an event for a specific player, or std::nullopt if unknown.
+	std::optional<uint16_t> getEventLayer(uint64_t playerId, uint16_t eventId);
+	// Returns all event layers for a specific player (eventId -> layer).
+	const std::unordered_map<uint16_t, uint16_t>& getEventLayersForPlayer(uint64_t playerId);
 }

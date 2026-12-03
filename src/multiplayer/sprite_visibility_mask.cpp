@@ -10,7 +10,6 @@
 #include "spriteset_map.h"
 #include "sprite_character.h"
 #include "game_event.h"
-#include "npc_sync.h"
 #include "tilemap_layer.h"
 #include "drawable.h"
 #include "drawable_list.h"
@@ -133,15 +132,9 @@ std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask(bool disable
 		}
 
 		if (auto* sprite = dynamic_cast<Sprite_Character*>(drawable)) {
-			// Only event sprites are occluders, and only those that have
-			// crossed the below/above layer boundary (in either direction) at
-			// least once. Vehicles, the local player and multiplayer characters
+			// Only event sprites are occluders. Vehicles, the local player and multiplayer characters
 			// are excluded.
 			if (sprite->GetCharacter()->GetType() != Game_Character::Type::Event) {
-				continue;
-			}
-			const auto* event = static_cast<const Game_Event*>(sprite->GetCharacter());
-			if (!NpcSync::isEventOccluder(static_cast<uint16_t>(event->GetId()))) {
 				continue;
 			}
 

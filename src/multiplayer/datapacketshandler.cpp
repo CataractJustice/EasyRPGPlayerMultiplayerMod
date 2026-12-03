@@ -369,7 +369,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			return;
 		IEventZChangePacket zchange;
 		memcpy(&zchange, packetData, sizeof(IEventZChangePacket));
-		NpcSync::handleEventZChangePacket(zchange.eventId);
+		NpcSync::handleEventZChangePacket(packetHeader.ownerId, zchange.eventId, zchange.layer);
 	}
 	break;
 	case DataPacketSlot::visibilitymask:
