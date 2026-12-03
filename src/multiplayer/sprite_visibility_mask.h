@@ -31,10 +31,11 @@ using SpriteVisibilityMask = std::array<uint8_t, VisibilityMaskBytes>;
  * (tile-based graphics, a different frame size, or missing graphics) the function
  * terminates early and returns std::nullopt.
  *
- * Occluders are the map drawables that are rendered above the player: character
- * sprites (events, vehicles, other players) and the upper tile layers. The scene
- * is rendered into an off-screen buffer so the engine's own tile/autotile and
- * sprite alpha handling is reused instead of being reimplemented.
+ * Occluders are the map drawables that are rendered above the player: event
+ * sprites and the upper tile layers. Vehicles, the local player and multiplayer
+ * characters are excluded. The scene is rendered into an off-screen buffer so
+ * the engine's own tile/autotile and sprite alpha handling is reused instead of
+ * being reimplemented.
  *
  * @return the visibility mask, or std::nullopt when the player sprite is not 24x32
  *         or the required graphics are unavailable.

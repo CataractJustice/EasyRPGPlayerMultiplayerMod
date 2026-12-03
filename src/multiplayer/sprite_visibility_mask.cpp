@@ -131,10 +131,9 @@ std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask() {
 		}
 
 		if (auto* sprite = dynamic_cast<Sprite_Character*>(drawable)) {
-			// Multiplayer characters (including the local player) must not take
-			// part in the visibility mask calculation.
-			if (sprite->GetCharacter()->GetType() == Game_Character::Type::MPlayer ||
-				sprite->GetCharacter() == player.get()) {
+			// Only event sprites are occluders. Vehicles, the local player and
+			// multiplayer characters must not take part in the calculation.
+			if (sprite->GetCharacter()->GetType() != Game_Character::Type::Event) {
 				continue;
 			}
 
