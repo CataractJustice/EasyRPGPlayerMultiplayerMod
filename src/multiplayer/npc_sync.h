@@ -31,6 +31,15 @@ namespace NpcSync {
 	void clearAllEvents();
 
 	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY);
+
+	// Cover: is something drawn over a character standing on tile (x, y) in this game?
+	// True for a visible "above hero" event with a picture, or a star tile. Used to draw other
+	// players like their own game draws them (bridges). The event list is built by updateCoverCache.
+	void updateCoverCache();
+	bool isCoveredAt(int x, int y);
+	// Sends our own cover flag when it changes (and once after a map change)
+	void updateOwnCover();
+	void resetOwnCover();
 	
 	void update();
 

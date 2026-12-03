@@ -11,6 +11,8 @@
 #include "packets/npcsync/eventwalkrandompacket.h"
 #include "packets/npcsync/eventpositionpacket.h"
 #include "packets/npcsync/eventzchangepacket.h"
+#include "packets/coverpacket.h"
+#include <vector>
 #include "connection.h"
 #include "settings.h"
 #include "game_event.h"
@@ -321,25 +323,67 @@ namespace NpcSync {
 					continue;
 				}
 
-				bool mpCharOnTop;
 				if (*remoteEventLayer == lcf::rpg::EventPage::Layers_below) {
-					mpCharOnTop = true;
+					ev.OccludeBy(mpChar.get());
 				} else if (*remoteEventLayer == lcf::rpg::EventPage::Layers_above) {
-					mpCharOnTop = false;
-				} else {
-					// Same layer for the other player: sorted by position like the player (Y, then X)
-					const int mpY = mpChar->GetScreenY(false);
-					const int evY = ev.GetScreenY(false);
-					mpCharOnTop = mpY > evY || (mpY == evY && mpChar->GetScreenX() >= ev.GetScreenX());
-				}
-				// Forced: the other player sees these layers, whatever our own drawing order says
-				if (mpCharOnTop) {
-					ev.OccludeBy(mpChar.get(), true);
-				} else {
-					mpChar->OccludeBy(&ev, true);
+					mpChar->OccludeBy(&ev);
 				}
 			}
 		}
+	}
+
+	// Tile indices (x + y * width) of the visible "above hero" events with a picture, rebuilt once per frame
+	std::vector<int> coveringEventTiles;
+	// Our last sent cover flag: -1 = nothing sent yet on this map
+	int sentCover = -1;
+
+	void updateCoverCache()
+	{
+		coveringEventTiles.clear();
+		if (Game_Map::GetMapId() <= 0) {
+			return;
+		}
+		const int width = Game_Map::GetTilesX();
+		for (Game_Event& ev : Game_Map::GetEvents()) {
+			if (ev.GetLayer() != lcf::rpg::EventPage::Layers_above || !ev.IsVisible()) {
+				continue;
+			}
+			if (ev.GetSpriteName().empty() && ev.GetTileId() <= 0) {
+				continue;
+			}
+			coveringEventTiles.push_back(ev.GetX() + ev.GetY() * width);
+		}
+	}
+
+	bool isCoveredAt(int x, int y)
+	{
+		if (!Game_Map::IsValid(x, y)) {
+			return false;
+		}
+		const int index = x + y * Game_Map::GetTilesX();
+		for (int tile : coveringEventTiles) {
+			if (tile == index) {
+				return true;
+			}
+		}
+		return Game_Map::IsStarTileAt(x, y);
+	}
+
+	void updateOwnCover()
+	{
+		if (!Main_Data::game_player || Game_Map::GetMapId() <= 0) {
+			return;
+		}
+		const int covered = isCoveredAt(Main_Data::game_player->GetX(), Main_Data::game_player->GetY()) ? 1 : 0;
+		if (covered != sentCover) {
+			sentCover = covered;
+			sendPacket(OCoverPacket(covered != 0));
+		}
+	}
+
+	void resetOwnCover()
+	{
+		sentCover = -1;
 	}
 
 	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY) 

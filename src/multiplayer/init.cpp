@@ -160,6 +160,7 @@ void MultiplayerStart()
 void ChangeMap(int map) 
 {
 	MultiplayerCharacter::ClearCharacters();
+	NpcSync::resetOwnCover();
 	sendPacket(MapPacket(map));
 	setCurrentMapId(map);
 	resetOwnNametag();
@@ -170,6 +171,8 @@ void ChangeMap(int map)
 void MultiplayerUpdate() 
 {
 	ConnectionUpdate();
+	NpcSync::updateCoverCache();
+	NpcSync::updateOwnCover();
 	MultiplayerCharacter::UpdateCharacters();
 	NpcSync::update();
 	updateOwnNametag();

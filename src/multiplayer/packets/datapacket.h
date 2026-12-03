@@ -74,6 +74,7 @@ struct DataPacketSlot
 		eventownershipreleaseall, //Send notification to client that client no longer owns any events, or request to release all ownerships.
 		visibilitymask,
 		eventzchange, //Broadcast that an event crossed the below/above layer boundary (either way) at least once.
+		cover, //Whether something is drawn over the player where they stand, in their game (1 byte).
 		lastSlot //
 	};
 };

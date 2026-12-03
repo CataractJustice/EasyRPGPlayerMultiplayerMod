@@ -31,6 +31,11 @@ private:
 
 	bool confirmed = false;
 
+	// Cover flag reported by this player. Unknown until received, so false.
+	bool theirCovered = false;
+	// +1: above what we draw over their tile, -1: below it, 0: as normal
+	int coverState = 0;
+
 public:
 	inline void Confirm() { confirmed = true; }
 	inline bool IsConfirmed() const { return confirmed; }
@@ -47,6 +52,11 @@ public:
 	static void MakeCharacter(uint64_t id);
 
 	void MultiplayerMove(int x, int y);
+
+	// Their cover flag (see NpcSync::isCoveredAt), received from them
+	inline void SetCovered(bool covered) { theirCovered = covered; }
+	// Draws them above or below what our game draws over their tile, to match their game
+	Drawable::Z_t GetScreenZ(int x_offset, int y_offset) const override;
 
 	void UpdateNextMovementAction() override;
 

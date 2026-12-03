@@ -13,6 +13,7 @@
 #include "packets/chatmsgpacket.h"
 #include "packets/hidespritepacket.h"
 #include "packets/transparencypacket.h"
+#include "packets/coverpacket.h"
 #include "packets/flashpacket.h"
 #include "packets/systempacket.h"
 #include "packets/actorinfopacket.h"
@@ -202,6 +203,17 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		ITransparencyPacket transparency;
 		memcpy(&transparency, packetData, sizeof(ITransparencyPacket));
 		dataOwnerCharacter->SetTransparency(transparency.transparency);
+	}
+	break;
+
+	case DataPacketSlot::cover:
+	if(dataOwnerCharacter.get())
+	{
+		if(sizeof(ICoverPacket) != byteLength)
+			return;
+		ICoverPacket cover;
+		memcpy(&cover, packetData, sizeof(ICoverPacket));
+		dataOwnerCharacter->SetCovered(cover.covered != 0);
 	}
 	break;
 

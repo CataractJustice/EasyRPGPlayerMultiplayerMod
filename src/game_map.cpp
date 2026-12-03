@@ -1051,6 +1051,40 @@ bool Game_Map::CanDisembarkShip(Game_Player& player, int x, int y) {
 	return IsPassableTile(nullptr, bit, x, y);
 }
 
+bool Game_Map::IsStarTileAt(int x, int y) {
+	if (!map || !IsValid(x, y)) {
+		return false;
+	}
+	const int tile_index = x + y * GetTilesX();
+
+	// Upper layer: same lookup as TilemapLayer, passages_up of the substituted tile
+	const int upper = map->upper_layer[tile_index] - BLOCK_F;
+	if (upper >= 0 && upper < static_cast<int>(map_info.upper_tiles.size())) {
+		const int sub = map_info.upper_tiles[upper];
+		if (sub < static_cast<int>(passages_up.size()) && (passages_up[sub] & Passable::Above) != 0) {
+			return true;
+		}
+	}
+
+	// Lower layer: chip index like TilemapLayer::CreateTileCacheAt
+	const int id = map->lower_layer[tile_index];
+	int chip;
+	if (id >= BLOCK_E) {
+		const int e = id - BLOCK_E;
+		if (e >= static_cast<int>(map_info.lower_tiles.size())) {
+			return false;
+		}
+		chip = map_info.lower_tiles[e] + 18;
+	} else if (id >= BLOCK_D) {
+		chip = (id - BLOCK_D) / 50 + 6;
+	} else if (id >= BLOCK_C) {
+		chip = (id - BLOCK_C) / 50 + 3;
+	} else {
+		chip = id / 1000;
+	}
+	return chip >= 0 && chip < static_cast<int>(passages_down.size()) && (passages_down[chip] & Passable::Above) != 0;
+}
+
 bool Game_Map::IsPassableLowerTile(int bit, int tile_index) {
 	int tile_raw_id = map->lower_layer[tile_index];
 	int tile_id = 0;

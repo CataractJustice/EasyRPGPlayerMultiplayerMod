@@ -198,7 +198,9 @@ TilemapLayer::TilemapLayer(int ilayer) :
 	layer(ilayer),
 	// SubLayer for the tiles without Wall or Above passability
 	// Its z-value should be under z of the events in the lower layer
-	lower_layer(this, Priority_TilesetBelow + TileBelow + layer),
+	// The upper map layer starts above 0x200 so a remote player can be drawn between the two
+	// (see MultiplayerCharacter::GetScreenZ). Only bits above the low 8 may change here.
+	lower_layer(this, Priority_TilesetBelow + (layer ? 0x200 : 0) + TileBelow + layer),
 	// SubLayer for the tiles with Wall or Above passability
 	// Its z-value should be between the z of the events in the upper layer and the hero
 	upper_layer(this, Priority_TilesetAbove + TileAbove + layer)

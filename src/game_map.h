@@ -212,6 +212,9 @@ namespace Game_Map {
 	 */
 	bool IsValid(int x, int y);
 
+	/** Multiplayer mod: true if the tile at x, y has a star (Above) tile, drawn over characters. */
+	bool IsStarTileAt(int x, int y);
+
 	/**
 	 * Clears the way for a move by self to (x,y). Any events
 	 * that block the way are updated early to give them a

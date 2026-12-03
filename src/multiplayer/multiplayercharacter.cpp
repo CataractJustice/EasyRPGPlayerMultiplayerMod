@@ -55,6 +55,10 @@ void MultiplayerCharacter::Update()
 		}
 	}
 
+	// Our view of their tile against theirs decides their draw depth
+	const bool ours = NpcSync::isCoveredAt(this->GetX(), this->GetY());
+	this->coverState = (ours && !theirCovered) ? 1 : (!ours && theirCovered) ? -1 : 0;
+
 	if (this->sprite) {
 		if (Main_Data::game_player) {
 			this->SetLayer(Main_Data::game_player->GetLayer());
@@ -262,6 +266,20 @@ void MultiplayerCharacter::MakeCharacter(uint64_t id)
 {
 	characters[id] = std::make_shared<MultiplayerCharacter>(id);
 	characters[id]->Confirm();
+}
+
+Drawable::Z_t MultiplayerCharacter::GetScreenZ(int x_offset, int y_offset) const
+{
+	const Drawable::Z_t z = Game_Character::GetScreenZ(x_offset, y_offset);
+	if (coverState > 0) {
+		// Above "above hero" events, below flying ones. Players still sort by y.
+		return (z & ((1ULL << z_offset) - 1)) + Priority_EventsAbove + (1ULL << (z_offset - 1));
+	}
+	if (coverState < 0) {
+		// Between the lower tile layer and the upper one (see TilemapLayer)
+		return Priority_TilesetBelow + 0x100;
+	}
+	return z;
 }
 
 void MultiplayerCharacter::UpdateCharacters() 

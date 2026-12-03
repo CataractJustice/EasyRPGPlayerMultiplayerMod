@@ -121,7 +121,7 @@ void Game_Character::DetachAllSprites() {
 	sprites.clear();
 }
 
-void Game_Character::OccludeBy(const Game_Character* occluder, bool force) {
+void Game_Character::OccludeBy(const Game_Character* occluder) {
 	if (!occluder || occluder == this) {
 		return;
 	}
@@ -140,7 +140,7 @@ void Game_Character::OccludeBy(const Game_Character* occluder, bool force) {
 			if (!src_sprite) {
 				continue;
 			}
-			dst_sprite->OccludeBy(*src_sprite, force);
+			dst_sprite->OccludeBy(*src_sprite);
 		}
 	}
 }
