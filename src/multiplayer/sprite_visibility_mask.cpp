@@ -87,8 +87,10 @@ std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask() {
 			}
 
 			if (auto* sprite = dynamic_cast<Sprite_Character*>(drawable)) {
-				// Never let the player occlude itself (its z can be stale).
-				if (sprite->GetCharacter() == player.get()) {
+				// Multiplayer characters (including the local player) must not
+				// take part in the visibility mask calculation.
+				if (sprite->GetCharacter()->GetType() == Game_Character::Type::MPlayer ||
+					sprite->GetCharacter() == player.get()) {
 					continue;
 				}
 				sprite->Draw(*occluders);

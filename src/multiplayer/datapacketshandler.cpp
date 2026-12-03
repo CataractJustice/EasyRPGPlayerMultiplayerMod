@@ -10,6 +10,7 @@
 #include "packets/jumppacket.h"
 #include "packets/soundpacket.h"
 #include "packets/spritebitmappacket.h"
+#include "packets/visibilitymaskpacket.h"
 #include "packets/chatmsgpacket.h"
 #include "packets/hidespritepacket.h"
 #include "packets/transparencypacket.h"
@@ -360,6 +361,18 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		memcpy(&pos, packetData, sizeof(IEventPositionPacket));
 		NpcSync::handlePacketEventMovement(pos.eventId, pos.x, pos.y);
 	}
+	break;
+	case DataPacketSlot::visibilitymask:
+	{
+		if(!dataOwnerCharacter.get())
+			return;
+		if(sizeof(IVisibilityMaskPacket) != byteLength)
+			return;
+		IVisibilityMaskPacket visibilityMask;
+		memcpy(&visibilityMask, packetData, sizeof(IVisibilityMaskPacket));
+		//dataOwnerCharacter->SetVisibilityMask(visibilityMask.mask);
+	}
+	break;
 	default:
 	#ifdef MULTIPLAYER_PARTIES
 		if(dataOwnerCharacter.get()) 

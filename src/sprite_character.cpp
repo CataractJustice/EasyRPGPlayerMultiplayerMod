@@ -22,6 +22,7 @@
 #include "bitmap.h"
 #include "output.h"
 #include "player.h"
+#include <cstring>
 
 Sprite_Character::Sprite_Character(Game_Character* character, int x_offset, int y_offset) :
 	character(character),
@@ -53,7 +54,87 @@ void Sprite_Character::Draw(Bitmap &dst) {
 	int bush_split = 4 - character->GetBushDepth();
 	SetBushDepth(bush_split > 3 ? 0 : GetHeight() / bush_split);
 
+	if (cull_mask && UsesCharset()) {
+		UpdateCullBitmap();
+		if (cull_bitmap) {
+			// Draw the masked frame in place of the original one, then restore.
+			BitmapRef original_bitmap = GetBitmap();
+			Rect original_src_rect = GetSrcRect();
+			SetBitmap(cull_bitmap);
+			Sprite::Draw(dst);
+			SetBitmap(original_bitmap);
+			SetSrcRect(original_src_rect);
+			return;
+		}
+	}
+
 	Sprite::Draw(dst);
+}
+
+void Sprite_Character::SetCullMask(const SpriteVisibilityMask* mask) {
+	if (cull_mask == mask) {
+		return;
+	}
+	cull_mask = mask;
+	InvalidateCullBitmap();
+}
+
+void Sprite_Character::InvalidateCullBitmap() {
+	cull_bitmap.reset();
+	cull_bitmap_valid = false;
+}
+
+void Sprite_Character::UpdateCullBitmap() {
+	const Rect frame_rect = GetSrcRect();
+	if (!cull_mask ||
+		frame_rect.width != VisibilityMaskWidth ||
+		frame_rect.height != VisibilityMaskHeight) {
+		cull_bitmap.reset();
+		cull_bitmap_valid = false;
+		return;
+	}
+
+	// Reuse the cached masked frame while the source frame is unchanged.
+	if (cull_bitmap_valid && cull_bitmap && cull_bitmap_src_rect == frame_rect) {
+		return;
+	}
+
+	BitmapRef source = GetBitmap();
+	if (!source) {
+		cull_bitmap.reset();
+		cull_bitmap_valid = false;
+		return;
+	}
+
+	const int w = frame_rect.width;
+	const int h = frame_rect.height;
+	BitmapRef masked = Bitmap::Create(w, h, true);
+	masked->Clear();
+
+	const int bpp = masked->bpp();
+	const int m_pitch = masked->pitch();
+	const int s_pitch = source->pitch();
+	void* m_pixels = masked->pixels();
+	const void* s_pixels = source->pixels();
+	const unsigned char* mask = cull_mask->data();
+
+	if (m_pixels && s_pixels && bpp > 0) {
+		for (int y = 0; y < h; ++y) {
+			for (int x = 0; x < w; ++x) {
+				const int bit = x + y * VisibilityMaskWidth;
+				if ((mask[bit / 8] >> (bit % 8)) & 1) {
+					const char* src = static_cast<const char*>(s_pixels) +
+						(frame_rect.y + y) * s_pitch + (frame_rect.x + x) * bpp;
+					char* dst = static_cast<char*>(m_pixels) + y * m_pitch + x * bpp;
+					memcpy(dst, src, bpp);
+				}
+			}
+		}
+	}
+
+	cull_bitmap = masked;
+	cull_bitmap_src_rect = frame_rect;
+	cull_bitmap_valid = true;
 }
 
 void Sprite_Character::Update() {

@@ -22,6 +22,7 @@
 #include "sprite.h"
 #include <string>
 #include "async_handler.h"
+#include "multiplayer/sprite_visibility_mask.h"
 
 class Game_Character;
 class FileRequestAsync;
@@ -53,6 +54,17 @@ public:
 	 * character opacity, used to fade other players in and out.
 	 */
 	void SetFadeAlpha(int alpha) { fade_alpha = alpha; }
+
+	/**
+	 * Multiplayer: sets an optional visibility mask used to cull (skip) the
+	 * occluded pixels of the sprite frame. Pass nullptr to disable culling.
+	 * The mask only applies to 24x32 frames; other frame sizes ignore it.
+	 * The pointed-to mask must outlive the sprite or be reset with nullptr.
+	 */
+	void SetCullMask(const SpriteVisibilityMask* mask);
+
+	/** Forces the cached masked frame to be rebuilt on the next draw. */
+	void InvalidateCullBitmap();
 
 	/**
 	 * Gets game character.
@@ -102,8 +114,16 @@ private:
 	bool refresh_bitmap = false;
 	int fade_alpha = 255;
 
+	const SpriteVisibilityMask* cull_mask = nullptr;
+	BitmapRef cull_bitmap;
+	Rect cull_bitmap_src_rect;
+	bool cull_bitmap_valid = false;
+
 	void OnTileSpriteReady(FileRequestResult*);
 	void OnCharSpriteReady(FileRequestResult*);
+
+	/** Rebuilds the masked frame bitmap when the cull mask or frame changed. */
+	void UpdateCullBitmap();
 
 	FileRequestBinding request_id;
 };

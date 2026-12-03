@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "nametagscache.h"
+#include <cstring>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -57,6 +58,7 @@ void MultiplayerCharacter::Update()
 	if (this->sprite) {
 		this->sprite->SetFlashEffect(Main_Data::game_screen->GetFlashColor());
 		this->sprite->SetTone(Main_Data::game_screen->GetTone());
+		this->sprite->SetCullMask(this->has_visibility_mask ? &this->visibility_mask : nullptr);
 	}
 
 	if (flashR || flashG || flashB || flashP || flashT) 
@@ -251,6 +253,17 @@ void MultiplayerCharacter::SetNametag(const std::string& newnametag)
 	if (this->nametag != newnametag) {
 		this->nametag = newnametag;
 		Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
+	}
+}
+
+void MultiplayerCharacter::SetVisibilityMask(const unsigned int* mask)
+{
+	memcpy(this->visibility_mask.data(), mask, sizeof(this->visibility_mask));
+	this->has_visibility_mask = true;
+	if (this->sprite) {
+		this->sprite->SetCullMask(&this->visibility_mask);
+		// The mask object is reused, so force the cached frame to rebuild.
+		this->sprite->InvalidateCullBitmap();
 	}
 }
 

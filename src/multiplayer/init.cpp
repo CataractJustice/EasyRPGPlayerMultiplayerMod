@@ -191,16 +191,14 @@ void MultiplayerUpdate()
 			{
 				oldVisibilityMask = visibilityMask.value();
 				OVisibilityMaskPacket visibilityMaskPacket((unsigned int*)visibilityMask.value().data());
-				sendMessage((unsigned char*)visibilityMask.value().data(), sizeof(visibilityMaskPacket));
-				Output::Debug("VISIBILITY CHANGED!");
+				sendPacket(visibilityMaskPacket);
 			}
 		}
 		else 
 		{
 			memset(oldVisibilityMask.data(), 255, oldVisibilityMask.size());
 			OVisibilityMaskPacket visibilityMaskPacket((unsigned int*)oldVisibilityMask.data());
-			sendMessage((unsigned char*)oldVisibilityMask.data(), sizeof(visibilityMaskPacket));
-			Output::Debug("No visibility generated.");
+			sendPacket(visibilityMaskPacket);
 		}
 	}
 }
