@@ -50,4 +50,12 @@ namespace NpcSync {
 	void handlePacketEventToMoveAwayFromPlayer(uint16_t eventId, uint64_t playerId);
 	void handlePacketEventToMoveRandomly(uint16_t eventId, uint64_t playerId);
 	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y);
+
+	// Marks an event as having crossed the below/above layer boundary (in
+	// either direction) at least once. Only such events are treated as occluders.
+	void handleEventZChangePacket(uint16_t eventId);
+	// Sends the Z-layer change notification for an event to the map.
+	void sendEventZChange(uint16_t eventId);
+	// Returns true when the event has crossed the below/above layer boundary.
+	bool isEventOccluder(uint16_t eventId);
 }

@@ -1045,10 +1045,6 @@ inline int Game_Character::GetLayer() const {
 	return data()->layer;
 }
 
-inline void Game_Character::SetLayer(int new_layer) {
-	data()->layer = new_layer;
-}
-
 inline bool Game_Character::IsOverlapForbidden() const {
 	return data()->overlap_forbidden;
 }

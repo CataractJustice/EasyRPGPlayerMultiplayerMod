@@ -10,6 +10,7 @@
 #include "packets/npcsync/eventwalkawaypacket.h"
 #include "packets/npcsync/eventwalkrandompacket.h"
 #include "packets/npcsync/eventpositionpacket.h"
+#include "packets/npcsync/eventzchangepacket.h"
 #include "connection.h"
 #include "settings.h"
 #include "game_event.h"
@@ -22,6 +23,9 @@ namespace NpcSync {
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveAwayFrom; 
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveTowards;
 	std::unordered_map<uint16_t, std::pair<int16_t, int16_t>> eventPositions;
+	// Events that have crossed the below/above layer boundary (in either
+	// direction) at least once. Only these are considered occluders.
+	std::unordered_set<uint16_t> occluderEvents;
 
 	void update() 
 	{
@@ -79,6 +83,7 @@ namespace NpcSync {
 		currentMoveTypes.clear();
 		eventsPlayersToMoveAwayFrom.clear();
 		eventsPlayersToMoveTowards.clear();
+		occluderEvents.clear();
 	}
 
 	void setEventMoveType(uint16_t eventId, int moveType) 
@@ -238,6 +243,22 @@ namespace NpcSync {
 	void handlePacketEventMovement(uint16_t eventId, uint16_t x, uint16_t y) 
 	{
 		eventPositions[eventId] = std::make_pair(x, y);
+	}
+
+	void handleEventZChangePacket(uint16_t eventId)
+	{
+		occluderEvents.insert(eventId);
+	}
+
+	void sendEventZChange(uint16_t eventId)
+	{
+		OEventZChangePacket packet(eventId);
+		sendMessage((unsigned char*)&packet, sizeof(packet));
+	}
+
+	bool isEventOccluder(uint16_t eventId)
+	{
+		return occluderEvents.find(eventId) != occluderEvents.end();
 	}
 
 	bool getEventPosition(uint16_t eventId, uint16_t& outX, uint16_t& outY) 

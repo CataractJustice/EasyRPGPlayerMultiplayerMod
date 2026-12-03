@@ -1339,3 +1339,11 @@ void Game_Character::SetActive(bool active) {
 		}
 	}
 }
+
+void Game_Character::SetLayer(int new_layer) {
+	if(GetType() == Type::Event && data()->layer != new_layer) 
+	{
+		NpcSync::sendEventZChange(dynamic_cast<Game_Event*>(this)->GetId());
+	}
+	data()->layer = new_layer;
+}

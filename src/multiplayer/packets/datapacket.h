@@ -73,6 +73,7 @@ struct DataPacketSlot
 		eventownershiprelease, //Send notification to client that client no longer owns an event, or request to release ownership.
 		eventownershipreleaseall, //Send notification to client that client no longer owns any events, or request to release all ownerships.
 		visibilitymask,
+		eventzchange, //Broadcast that an event crossed the below/above layer boundary (either way) at least once.
 		lastSlot //
 	};
 };

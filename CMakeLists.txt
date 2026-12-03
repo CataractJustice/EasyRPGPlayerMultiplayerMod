@@ -527,6 +527,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/npcsync/eventownershiprequestpacket.cpp
 	src/multiplayer/packets/npcsync/eventpositionpacket.h
 	src/multiplayer/packets/npcsync/eventpositionpacket.cpp
+	src/multiplayer/packets/npcsync/eventzchangepacket.h
+	src/multiplayer/packets/npcsync/eventzchangepacket.cpp
 	src/multiplayer/packets/npcsync/eventwalkawaypacket.h
 	src/multiplayer/packets/npcsync/eventwalkawaypacket.cpp
 	src/multiplayer/packets/npcsync/eventwalkrandompacket.h

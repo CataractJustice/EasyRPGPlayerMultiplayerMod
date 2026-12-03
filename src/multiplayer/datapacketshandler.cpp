@@ -25,6 +25,7 @@
 #include "packets/npcsync/eventwalkrandompacket.h"
 #include "packets/npcsync/eventownershippacket.h"
 #include "packets/npcsync/eventpositionpacket.h"
+#include "packets/npcsync/eventzchangepacket.h"
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "npc_sync.h"
@@ -362,6 +363,15 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		NpcSync::handlePacketEventMovement(pos.eventId, pos.x, pos.y);
 	}
 	break;
+	case DataPacketSlot::eventzchange:
+	{
+		if(sizeof(IEventZChangePacket) != byteLength)
+			return;
+		IEventZChangePacket zchange;
+		memcpy(&zchange, packetData, sizeof(IEventZChangePacket));
+		NpcSync::handleEventZChangePacket(zchange.eventId);
+	}
+	break;
 	case DataPacketSlot::visibilitymask:
 	{
 		if(!dataOwnerCharacter.get())
@@ -371,6 +381,24 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		IVisibilityMaskPacket visibilityMask;
 		memcpy(&visibilityMask, packetData, sizeof(IVisibilityMaskPacket));
 		dataOwnerCharacter->SetVisibilityMask(visibilityMask.mask);
+
+		// Fully visible (no occluded pixel) -> use the local player's Z.
+		// At least one occluded pixel -> draw above the top tile layer.
+		bool fullyVisible = true;
+		for (unsigned int pixel : visibilityMask.mask) {
+			if (pixel != 0xFFFFFFFFu) {
+				fullyVisible = false;
+				break;
+			}
+		}
+		if(fullyVisible) 
+		{
+			dataOwnerCharacter->SetLayer(Main_Data::game_player->GetLayer());
+		}
+		else 
+		{
+			dataOwnerCharacter->SetLayer(lcf::rpg::EventPage::Layers_above);
+		}
 	}
 	break;
 	default:

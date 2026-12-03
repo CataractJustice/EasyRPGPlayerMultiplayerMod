@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "nametagscache.h"
+#include "tilemap_layer.h"
 #include <cstring>
 
 #ifdef __EMSCRIPTEN__
