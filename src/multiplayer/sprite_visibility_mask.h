@@ -37,7 +37,8 @@ using SpriteVisibilityMask = std::array<uint8_t, VisibilityMaskBytes>;
  * the engine's own tile/autotile and sprite alpha handling is reused instead of
  * being reimplemented.
  *
+ * @param disable_tile_culling when true, tilemap layers are not tested as occluders
  * @return the visibility mask, or std::nullopt when the player sprite is not 24x32
  *         or the required graphics are unavailable.
  */
-std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask();
+std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask(bool disable_tile_culling = false);

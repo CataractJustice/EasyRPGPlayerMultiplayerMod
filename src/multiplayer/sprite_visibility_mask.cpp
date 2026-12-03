@@ -24,7 +24,7 @@ bool RectsOverlap(const Rect& a, const Rect& b) {
 
 } // namespace
 
-std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask() {
+std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask(bool disable_tile_culling) {
 	auto& player = Main_Data::game_player;
 	if (!player) {
 		return std::nullopt;
@@ -161,7 +161,9 @@ std::optional<SpriteVisibilityMask> BuildPlayerSpriteVisibilityMask() {
 			sprite->Draw(*occluders);
 		} else if (auto* layer = dynamic_cast<TilemapSubLayer*>(drawable)) {
 			// Only tiles touching the clip are drawn/tested.
-			layer->DrawClipped(*occluders, clip);
+			if (!disable_tile_culling) {
+				layer->DrawClipped(*occluders, clip);
+			}
 		}
 	}
 

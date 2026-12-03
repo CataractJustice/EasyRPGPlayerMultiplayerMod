@@ -99,4 +99,5 @@ public:
 	static void OnMapDispose();
 	void CreateMessageBubble(const std::string text);
 	static int GetPlayerCount();
+	Drawable::Z_t GetScreenZ(int x_offset, int y_offset) const override;
 };

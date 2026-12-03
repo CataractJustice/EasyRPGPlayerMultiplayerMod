@@ -184,7 +184,7 @@ void MultiplayerUpdate()
 	visibilityChangeCounter++;
 	if(visibilityChangeCounter % 6 == 0) 
 	{
-		auto visibilityMask = BuildPlayerSpriteVisibilityMask();
+		auto visibilityMask = BuildPlayerSpriteVisibilityMask(true);
 		if(visibilityMask.has_value()) 
 		{
 			if(oldVisibilityMask != visibilityMask.value()) 

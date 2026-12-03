@@ -430,3 +430,8 @@ int MultiplayerCharacter::GetPlayerCount()
 	}
 	return count;
 }
+
+Drawable::Z_t MultiplayerCharacter::GetScreenZ(int x_offset, int y_offset) const 
+{
+	return Game_Character::GetScreenZ(x_offset, y_offset) + ((GetLayer() == lcf::rpg::EventPage::Layers_above) ? 2 : 0);
+}
