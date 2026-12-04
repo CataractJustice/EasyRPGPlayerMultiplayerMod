@@ -179,7 +179,7 @@ void storeRealSprite(const std::string& sheet, int index)
 {
 	realSpriteSheet = sheet;
 	realSpriteIndex = index;
-	Output::Debug(sheet);
+	Output::Debug("[Multiplayer] {}", sheet);
 }
 
 void getCustomSprite(std::string& sheet, int& index)

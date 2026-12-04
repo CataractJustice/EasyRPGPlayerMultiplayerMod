@@ -190,7 +190,7 @@ MultiplayerCharacter::MultiplayerCharacter(uint64_t id) : Game_PlayerBase(MPlaye
 
 	SetFlash(255, 255, 255, 0, 0);
 	Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
-	Output::Debug("New Multiplayer Character Created, id: {}.", id);
+	Output::Debug("[Multiplayer] New Multiplayer Character Created, id: {}.", id);
 	
 	#ifdef __EMSCRIPTEN__
 	if (this->id != 0) {
@@ -297,7 +297,7 @@ void MultiplayerCharacter::RemovePlayer(uint64_t id)
 	auto characterIterator = characters.find(id);
 	if(characterIterator == characters.cend()) 
 	{
-		Output::Warning("Trying to remove non existing multiplayer character with id: {}", id);
+		Output::Debug("[Multiplayer] Trying to remove non existing multiplayer character with id: {}", id);
 		return;
 	}
 
@@ -311,7 +311,7 @@ void MultiplayerCharacter::RemovePlayer(uint64_t id)
 	if (scene_map) {
 		DrawableMgr::SetLocalList(old_list);
 	}
-	Output::Debug("Removed player, id: {}.", id);
+	Output::Debug("[Multiplayer] Removed player, id: {}.", id);
 }
 
 std::shared_ptr<MultiplayerCharacter> MultiplayerCharacter::GetPlayer(uint64_t id) 

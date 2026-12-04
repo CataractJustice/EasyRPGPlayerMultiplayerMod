@@ -89,7 +89,7 @@ class BitBuffer
 	void set(unsigned int x, unsigned int y, unsigned int width, bool state) 
 	{
 
-		if((x + y * width) / 8 > byteSize) Output::Debug("Out of bounds ({}; {}), w: {} out of {}", x, y, width, byteSize * 8);
+		if((x + y * width) / 8 > byteSize) Output::Debug("[Multiplayer] Out of bounds ({}; {}), w: {} out of {}", x, y, width, byteSize * 8);
 		set(x + y * width, state);
 	}
 
@@ -248,7 +248,7 @@ OSpriteBitmapPacket::OSpriteBitmapPacket(BitmapRef& bitmap)
 		for(column = 0; column < w; column++) 
 		{
 			bitmap->pixel_format.uint32_to_rgba(pixels[i], r, g, b, a);
-			//Output::Debug("Pixel ({}, {}), rgba({}, {}, {}, {})", column, row, r, g, b, a);
+			//Output::Debug("[Multiplayer] Pixel ({}, {}), rgba({}, {}, {}, {})", column, row, r, g, b, a);
 			palette.add(pixels[i]);
 			if(ar != r || ag != g || ab != b) 
 			{
@@ -270,12 +270,12 @@ OSpriteBitmapPacket::OSpriteBitmapPacket(BitmapRef& bitmap)
 		paletteStr += std::to_string(palette.palette[j]) + " ";
 	}
 
-	Output::DebugStr(paletteStr);
+	Output::DebugStr("[Multiplayer] " + paletteStr);
 
 	unsigned int croppedFrameSize = (frame_w - left - right) * (frame_h - top - bottom);
 	unsigned int croppedFrameWidth = frame_w - left - right;
 
-	Output::Debug("Croped bitmap size: ({}, {}), left: {}, top: {}, right: {}, bottom: {}", croppedFrameWidth, frame_h - top - bottom, left, top, right, bottom);
+	Output::Debug("[Multiplayer] Croped bitmap size: ({}, {}), left: {}, top: {}, right: {}, bottom: {}", croppedFrameWidth, frame_h - top - bottom, left, top, right, bottom);
 
 	BitBuffer changeMask01(croppedFrameSize);
 	BitBuffer changeMask02(croppedFrameSize);
@@ -404,7 +404,7 @@ OSpriteBitmapPacket::OSpriteBitmapPacket(BitmapRef& bitmap)
 	}
 
 	p = 3 + palette.paletteSize * 4;
-	Output::Debug("Palette with {} colors encoded in {} bytes", palette.paletteSize, p - 4);
+	Output::Debug("[Multiplayer] Palette with {} colors encoded in {} bytes", palette.paletteSize, p - 4);
 
 	#define addChangemask(ii)\
 	BitBuffer* rle##ii = RLEncode(changeMask##ii);\
@@ -440,7 +440,7 @@ OSpriteBitmapPacket::OSpriteBitmapPacket(BitmapRef& bitmap)
 	addChanges(F1);
 	addChanges(F2);
 
-	Output::Debug("Compressed bitmap to {} bytes", p);
+	Output::Debug("[Multiplayer] Compressed bitmap to {} bytes", p);
 	UnpackBitmap(packedBitmap);
 }
 
@@ -466,7 +466,7 @@ void UnpackBitmap(unsigned char* packedBitmap)
 		paletteStr += std::to_string(palette[j]) + " ";
 	}
 
-	Output::DebugStr(paletteStr);
+	Output::DebugStr("[Multiplayer] " + paletteStr);
 
-	Output::Debug("left: {}, top: {}, right: {}, bottom: {}, palette: {}; ", left, top, right, bottom, paletteSize);
+	Output::Debug("[Multiplayer] left: {}, top: {}, right: {}, bottom: {}, palette: {}; ", left, top, right, bottom, paletteSize);
 }

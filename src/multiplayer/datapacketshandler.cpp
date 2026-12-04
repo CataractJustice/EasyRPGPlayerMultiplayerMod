@@ -86,7 +86,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 {
 	if(sizeof(IDataPacket) > byteLength)
 	{
-		Output::Debug("Rejected packet due to size mismatch");
+		Output::Debug("[Multiplayer] Rejected packet due to size mismatch");
 		return;
 	}
 	IDataPacket packetHeader;
@@ -101,12 +101,12 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		packetHeader.scope == DataPacketScope::direct;
 	if(!roomIndependent && packetHeader.mapId != getCurrentMapId())
 	{
-		Output::Debug("Rejected map scope packet due to map id mismatch");
+		Output::Debug("[Multiplayer] Rejected map scope packet due to map id mismatch");
 		return;
 	}
 	if(packetHeader.slot >= DataPacketSlot::lastSlot) 
 	{
-		Output::Debug("Received data with unknown slot {} with owner id {}", packetHeader.slot, packetHeader.ownerId);
+		Output::Debug("[Multiplayer] Received data with unknown slot {} with owner id {}", packetHeader.slot, packetHeader.ownerId);
 	}
 	std::shared_ptr<MultiplayerCharacter> dataOwnerCharacter = MultiplayerCharacter::GetPlayer(packetHeader.ownerId);
 	// Room data from a player proves they are in this room (see MultiplayerCharacter::Confirm)
@@ -376,13 +376,11 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	break;
 	case DataPacketSlot::eventzchange:
 	{
-		Output::Debug("Z change packet.");
 		if(sizeof(IEventZChangePacket) != byteLength)
 			return;
 		IEventZChangePacket zchange;
 		memcpy(&zchange, packetData, sizeof(IEventZChangePacket));
 		NpcSync::handleEventZChangePacket(packetHeader.ownerId, zchange.eventId, zchange.layer);
-		Output::Debug("Z change packet confirmed.");
 	}
 	break;
 	default:

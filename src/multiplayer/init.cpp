@@ -147,14 +147,14 @@ void UpdateOwnTextBubbles()
 
 void MultiplayerStart()
 {
-	Output::Debug("Multiplayer start");
+	Output::Debug("[Multiplayer] Multiplayer start");
 	Settings::LoadAll();
 #ifdef __EMSCRIPTEN__
 	Chat_Integrated::SetEnabled(isIntegratedChatEnabled());
 #endif
 	Credentials creds = getCredentials();
 	Connect(getServerURL(), getGameName(), creds);
-	Output::Debug("Multiplayer started");
+	Output::Debug("[Multiplayer] Multiplayer started");
 }
 
 void ChangeMap(int map) 

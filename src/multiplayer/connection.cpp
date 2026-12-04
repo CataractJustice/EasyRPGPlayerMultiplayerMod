@@ -100,7 +100,7 @@ namespace
 			webSocketPtr->sendBinary(ix::IXWebSocketSendData(
 				reinterpret_cast<char*>(data), byteLength));
 		} else {
-			Output::Warning("Cannot send multiplayer packet before the WebSocket is initialized");
+			Output::Debug("[Multiplayer] Cannot send multiplayer packet before the WebSocket is initialized");
 		}
 		#endif
 	}
@@ -122,13 +122,13 @@ namespace
 		if (emsocket == 0 ||
 			emscripten_websocket_get_ready_state(emsocket, &readyState) != EMSCRIPTEN_RESULT_SUCCESS ||
 			readyState != 1) {
-			Output::Warning("Discarding queued multiplayer data because the WebSocket is not open");
+			Output::Debug("[Multiplayer] Discarding queued multiplayer data because the WebSocket is not open");
 			ClearPendingDataPackets();
 			return;
 		}
 		#else
 		if (!webSocketPtr) {
-			Output::Warning("Cannot send multiplayer batch before the WebSocket is initialized");
+			Output::Debug("[Multiplayer] Cannot send multiplayer batch before the WebSocket is initialized");
 			ClearPendingDataPackets();
 			return;
 		}
@@ -186,7 +186,7 @@ namespace
 			}
 
 			if (batch.size() == 1) {
-				Output::Warning("Unable to encode multiplayer data batch within the message size limit");
+				Output::Debug("[Multiplayer] Unable to encode multiplayer data batch within the message size limit");
 				break;
 			}
 			SendRawMessage(batch.data(), static_cast<unsigned int>(batch.size()));
@@ -216,13 +216,13 @@ namespace
 		constexpr size_t countOffset = commonHeaderSize;
 		constexpr size_t recordsOffset = countOffset + sizeof(unsigned short);
 		if (byteLength < recordsOffset || byteLength > maxBatchBytes) {
-			Output::Debug("Rejected multiplayer data batch with invalid header");
+			Output::Debug("[Multiplayer] Rejected multiplayer data batch with invalid header");
 			return;
 		}
 
 		const unsigned short count = ReadUint16LE(data + countOffset);
 		if (count == 0) {
-			Output::Debug("Rejected empty multiplayer data batch");
+			Output::Debug("[Multiplayer] Rejected empty multiplayer data batch");
 			return;
 		}
 
@@ -237,7 +237,7 @@ namespace
 		size_t offset = recordsOffset;
 		for (unsigned int i = 0; i < count; ++i) {
 			if (byteLength - offset < 2 * sizeof(unsigned short)) {
-				Output::Debug("Rejected truncated multiplayer data batch record");
+				Output::Debug("[Multiplayer] Rejected truncated multiplayer data batch record");
 				return;
 			}
 			ServerDataRecord record;
@@ -245,7 +245,7 @@ namespace
 			record.payloadLength = ReadUint16LE(data + offset + sizeof(unsigned short));
 			offset += 2 * sizeof(unsigned short);
 			if (record.payloadLength > byteLength - offset) {
-				Output::Debug("Rejected multiplayer data batch record with invalid payload length");
+				Output::Debug("[Multiplayer] Rejected multiplayer data batch record with invalid payload length");
 				return;
 			}
 			record.payload = data + offset;
@@ -253,7 +253,7 @@ namespace
 			records.push_back(record);
 		}
 		if (offset != byteLength) {
-			Output::Debug("Rejected multiplayer data batch with trailing bytes");
+			Output::Debug("[Multiplayer] Rejected multiplayer data batch with trailing bytes");
 			return;
 		}
 
@@ -287,6 +287,10 @@ void Connect(std::string url, std::string game, Credentials credentials)
 	g_credentials = credentials;
 	std::string connectionURL = url + "?game=" + game;
 	#ifdef __EMSCRIPTEN__
+	if (emsocket != 0) {
+		emscripten_websocket_deinitialize();
+		emsocket = 0;
+	}
 	//create emscripten WS//
 	EmscriptenWebSocketCreateAttributes ws_attrs = {
 		connectionURL.c_str(),
@@ -311,7 +315,7 @@ void Connect(std::string url, std::string game, Credentials credentials)
 		webSocket.setExtraHeaders({{"Cookie", "auth_token=" + g_credentials.authToken}});
 	}
 	
-	Output::Debug("Multiplayer Setting WebSocket callbacks.");
+	Output::Debug("[Multiplayer] Multiplayer Setting WebSocket callbacks.");
 	webSocket.setOnMessageCallback([](const ix::WebSocketMessagePtr& msg)
 		{
 			if (msg->type == ix::WebSocketMessageType::Message)
@@ -320,23 +324,23 @@ void Connect(std::string url, std::string game, Credentials credentials)
 			}
 			else if (msg->type == ix::WebSocketMessageType::Open)
 			{
-				Output::Debug("Multiplayer WebSocket open.");
+				Output::Debug("[Multiplayer] Multiplayer WebSocket open.");
 			}
 			else if (msg->type == ix::WebSocketMessageType::Error)
 			{
 				if(msg->errorInfo.http_status)
-					Output::Warning("IXWebSocket error: {}", msg->errorInfo.reason);
+					Output::Debug("[Multiplayer] IXWebSocket error: {}", msg->errorInfo.reason);
 				else
-					Output::Warning("{}", "Unknow IXWebSocket error");
+					Output::Debug("[Multiplayer] {}", "Unknow IXWebSocket error");
 			} 
 			else if(msg->type == ix::WebSocketMessageType::Close) 
 			{
-				Output::Debug("Multiplayer WebSocket connection closed: {}.", msg->closeInfo.reason);
+				Output::Debug("[Multiplayer] Multiplayer WebSocket connection closed: {}.", msg->closeInfo.reason);
 			}
 		}
 	);
 
-	Output::Debug("Multiplayer Starting WebSocket.");
+	Output::Debug("[Multiplayer] Multiplayer Starting WebSocket.");
 	webSocket.start();
 	#endif
 }
@@ -406,6 +410,10 @@ void ConnectionUpdate()
 		reconnectTimeout--;
 		if(reconnectTimeout <= 0) 
 		{
+			if (emsocket != 0) {
+				emscripten_websocket_deinitialize();
+				emsocket = 0;
+			}
 			Connect(getServerURL(), getGameName(), g_credentials);
 			reconnectTimeout = 300;
 			EM_ASM({
@@ -420,18 +428,18 @@ void ConnectionUpdate()
 void sendMessage(unsigned char* data, unsigned int byteLength) 
 {
 	if (!data || byteLength == 0) {
-		Output::Warning("Rejected empty multiplayer outgoing packet");
+		Output::Debug("[Multiplayer] Rejected empty multiplayer outgoing packet");
 		return;
 	}
 
 	if (data[0] == 1) {
 		if (byteLength < 4) {
-			Output::Warning("Rejected multiplayer data packet with invalid header");
+			Output::Debug("[Multiplayer] Rejected multiplayer data packet with invalid header");
 			return;
 		}
 		const unsigned int payloadLength = byteLength - 4;
 		if (payloadLength > std::numeric_limits<unsigned short>::max()) {
-			Output::Warning("Rejected multiplayer data packet with payload exceeding the 16-bit wire limit");
+			Output::Debug("[Multiplayer] Rejected multiplayer data packet with payload exceeding the 16-bit wire limit");
 			return;
 		}
 		PendingDataPacket packet;
@@ -482,7 +490,7 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 {
 	if(byteLength < sizeof(IncomingPacket))
 	{
-		Output::Debug("Rejected multiplayer packet with invalid header");
+		Output::Debug("[Multiplayer] Rejected multiplayer packet with invalid header");
 		return;
 	}
 	IncomingPacket packet;
