@@ -39,6 +39,35 @@ int getMapPlayerCount()
 	return MultiplayerCharacter::GetPlayerCount();
 }
 
+std::string getMapPlayerList()
+{
+	std::string json = "[";
+	bool first = true;
+	for(const auto& entry : MultiplayerCharacter::characters)
+	{
+		if(!entry.second || !entry.second->IsConfirmed()) continue;
+		if(!first) json += ",";
+		first = false;
+		const std::string& name = entry.second->GetNametag();
+		json += "{\"id\":\"" + std::to_string(entry.first) + "\",\"name\":\"";
+		for(char c : name)
+		{
+			switch(c)
+			{
+				case '\"': json += "\\\""; break;
+				case '\\': json += "\\\\"; break;
+				case '\n': json += "\\n"; break;
+				case '\r': json += "\\r"; break;
+				case '\t': json += "\\t"; break;
+				default: json += c; break;
+			}
+		}
+		json += "\"}";
+	}
+	json += "]";
+	return json;
+}
+
 //This is used to set multiplayer character nametag and chaches the nametag even if no character was present
 void setUserNametagById(const std::string& userId64, const std::string& username) 
 {
@@ -81,6 +110,7 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("setOwnSprite", &setCustomSprite);
 	emscripten::function("unsetOwnSprite", &restoreRealSprite);
 	emscripten::function("getMapPlayerCount", &getMapPlayerCount);
+	emscripten::function("getMapPlayerList", &getMapPlayerList);
 	emscripten::function("setUserNametagById", &setUserNametagById);
 	// Integrated chat display, fed by the web chat (frontend integrated-chat.js)
 	emscripten::function("addChatMessage", &Chat_Integrated::addMessage);
