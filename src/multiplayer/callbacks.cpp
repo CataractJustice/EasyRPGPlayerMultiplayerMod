@@ -12,8 +12,29 @@
 #include "game_system.h"
 #include "nametagscache.h"
 #include "chat_integrated.h"
+#include "playertracker.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
+
+void strToUserId(const std::string& userId64) 
+{
+	uint64_t userId = 0;
+	const auto result = std::from_chars(
+		userId64.data(),
+		userId64.data() + userId64.size(),
+		userId
+	);
+	if (
+		userId64.empty() ||
+		result.ec != std::errc{} ||
+		result.ptr != userId64.data() + userId64.size() ||
+		userId == 0
+	) {
+		return 0;
+	}
+	return userId;
+}
+
 void sendName(const std::string& username) {
 	if(username.length() > max_nametag_byte_length - 1) return;
 	ONametagPacket nametagPacket(username);
@@ -71,20 +92,8 @@ std::string getMapPlayerList()
 //This is used to set multiplayer character nametag and chaches the nametag even if no character was present
 void setUserNametagById(const std::string& userId64, const std::string& username) 
 {
-	uint64_t userId = 0;
-	const auto result = std::from_chars(
-		userId64.data(),
-		userId64.data() + userId64.size(),
-		userId
-	);
-	if (
-		userId64.empty() ||
-		result.ec != std::errc{} ||
-		result.ptr != userId64.data() + userId64.size() ||
-		userId == 0
-	) {
-		return;
-	}
+	uint64_t userId = strToUserId(userId64);
+	if(userId == 0) return;
 	storeUserNametag(userId, username);
 	// The name arrives after a web request: by then the player may have left the room
 	// or the room may have changed. Look the player up without adding anything:
@@ -101,6 +110,20 @@ void setUserNametagById(const std::string& userId64, const std::string& username
 std::string getSystemGraphicName() 
 {
 	return std::string(Main_Data::game_system->GetSystemName());
+}
+
+void startTrackingPlayer(const std::string& userId64) 
+{	
+	uint64_t userId = strToUserId(userId64);
+	if(userId == 0) return;
+	trackerRenderer->Track(userId);
+}
+
+void stopTrackingPlayer(const std::string& userId64) 
+{
+	uint64_t userId = strToUserId(userId64);
+	if(userId == 0) return;
+	trackerRenderer->Untrack(userId);
 }
 
 EMSCRIPTEN_BINDINGS(my_module) {
@@ -121,5 +144,7 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
+	emscripten::function("startTrackingPlayer", &startTrackingPlayer);
+	emscripten::function("stopTrackingPlayer", &stopTrackingPlayer);
 }
 #endif

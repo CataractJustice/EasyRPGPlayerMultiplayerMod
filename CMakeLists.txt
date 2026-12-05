@@ -561,8 +561,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/textbubble.cpp
 	src/multiplayer/nametagscache.h
 	src/multiplayer/nametagscache.cpp
-	src/multiplayer/sprite_visibility_mask.h
-	src/multiplayer/sprite_visibility_mask.cpp
+	src/multiplayer/playertracker.h
+	src/multiplayer/playertracker.cpp
 )
 
 # Multiplayer mod

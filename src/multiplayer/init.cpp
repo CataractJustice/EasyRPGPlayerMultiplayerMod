@@ -16,6 +16,7 @@
 #include "drawable_mgr.h"
 #include "scene.h"
 #include "chat_integrated.h"
+#include "playertracker.h"
 
 #ifdef __EMSCRIPTEN__
 std::string getGameName()
@@ -175,6 +176,10 @@ void ChangeMap(int map)
 	resetOwnNametag();
 	Chat_Integrated::refresh();
 	Chat_Integrated::setStatusRoom(map);
+	if(trackerRenderer == nullptr) {
+		trackerRenderer = std::make_unique<PlayerTracker>();
+	}
+	trackerRenderer->ResetLastPositions();
 }
 
 void MultiplayerUpdate() 
