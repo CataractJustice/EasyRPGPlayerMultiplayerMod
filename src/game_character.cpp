@@ -1442,12 +1442,19 @@ void Game_Character::SetActive(bool active) {
 }
 
 void Game_Character::SetLayer(int new_layer) {
-	// Only real events report their layer. Players and multiplayer characters
-	// are not Game_Event, so the cast is null for them.
-	if (new_layer != data()->layer) {
-		if (auto* event = dynamic_cast<Game_Event*>(this)) {
-			NpcSync::sendEventZChange(event->GetId(), static_cast<unsigned char>(new_layer));
+	if(GetType() == Event) 
+	{
+		if (auto* event = dynamic_cast<Game_Event*>(this)) 
+		{
+			if (new_layer != data()->layer || !NpcSync::hasSentZPacket(event->GetId())) 
+			{
+				NpcSync::sendEventZChange(event->GetId(), static_cast<unsigned char>(new_layer));
+			}
 		}
 	}
 	data()->layer = new_layer;
+}
+
+int Game_Character::GetMoveSpeed() const {
+	return data()->move_speed;
 }

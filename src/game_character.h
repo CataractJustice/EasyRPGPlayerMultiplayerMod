@@ -170,7 +170,7 @@ public:
 	 *
 	 * @return character movement speed
 	 */
-	int GetMoveSpeed() const;
+	virtual int GetMoveSpeed() const;
 
 	/**
 	 * Sets character movement speed.
@@ -1073,10 +1073,6 @@ inline int Game_Character::GetLayer() const {
 
 inline bool Game_Character::IsOverlapForbidden() const {
 	return data()->overlap_forbidden;
-}
-
-inline int Game_Character::GetMoveSpeed() const {
-	return data()->move_speed;
 }
 
 inline int Game_Character::GetMoveFrequency() const {

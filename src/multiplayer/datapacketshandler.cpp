@@ -123,7 +123,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 				return;
 			IPositionPacket pos;
 			memcpy(&pos, packetData, sizeof(IPositionPacket));
-			dataOwnerCharacter->MultiplayerMove(pos.x, pos.y);
+			dataOwnerCharacter->MultiplayerMove(pos);
 		}
 	break;
 	case DataPacketSlot::movespeed:
@@ -207,14 +207,15 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	break;
 
 	case DataPacketSlot::cover:
-	if(dataOwnerCharacter.get())
-	{
-		if(sizeof(ICoverPacket) != byteLength)
-			return;
-		ICoverPacket cover;
-		memcpy(&cover, packetData, sizeof(ICoverPacket));
-		dataOwnerCharacter->SetCovered(cover.covered != 0);
-	}
+	//Position packet will handle cover instead
+	//if(dataOwnerCharacter.get())
+	//{
+	//	if(sizeof(ICoverPacket) != byteLength)
+	//		return;
+	//	ICoverPacket cover;
+	//	memcpy(&cover, packetData, sizeof(ICoverPacket));
+	//	dataOwnerCharacter->SetCovered(cover.covered != 0);
+	//}
 	break;
 
 	case DataPacketSlot::system:

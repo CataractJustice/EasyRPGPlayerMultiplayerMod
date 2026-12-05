@@ -16,15 +16,14 @@
 #include "multiplayerstate.h"
 #include "nametagscache.h"
 #include "tilemap_layer.h"
-
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
 #define MOVE_QUEUE_CAPACITY 8
 
-void MultiplayerCharacter::MultiplayerMove(int x, int y) 
+void MultiplayerCharacter::MultiplayerMove(const IPositionPacket& packet) 
 {
-	this->moveQueue.push(std::pair<int, int>(x, y));
+	this->moveQueue.push(packet);
 	if(moveQueue.size() > MOVE_QUEUE_CAPACITY)
 		moveQueue.pop();
 }
@@ -113,11 +112,16 @@ void MultiplayerCharacter::Update()
 
 	if (this->IsStopping() && !moveQueue.empty()) 
 	{
-		std::pair<int, int> nextMove = moveQueue.front();
+		unsigned int nextX;
+		unsigned int nextY;
+		unsigned int covered;
+		unsigned int transparency;
+		unsigned int facing;
+		unpackIPositionPacket(nextX, nextY, covered, facing, transparency, moveQueue.front());
 		moveQueue.pop();
 
-		int dx = nextMove.first - GetX();
-		int dy = nextMove.second - GetY();
+		int dx = nextX - GetX();
+		int dy = nextY - GetY();
 
 		dx += 1;
 		dy += 1;
@@ -137,9 +141,12 @@ void MultiplayerCharacter::Update()
 		} 
 		else 
 		{
-			SetX(nextMove.first);
-			SetY(nextMove.second);
+			SetX(nextX);
+			SetY(nextY);
 		}
+		this->SetCovered(covered);
+		//this->SetTransparency(transparency);
+		//this->SetFacing(facing);
 	}
 
 	// Update and remove message bubbles
@@ -438,4 +445,13 @@ int MultiplayerCharacter::GetPlayerCount()
 			count++;
 	}
 	return count;
+}
+
+int MultiplayerCharacter::GetMoveSpeed() const
+{
+	if(moveQueue.size() < MOVE_QUEUE_CAPACITY / 3) 
+	{
+		return data()->move_speed;
+	}
+	return 6;
 }

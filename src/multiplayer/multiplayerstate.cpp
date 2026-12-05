@@ -68,7 +68,13 @@ void sendAllSettings()
 		ONametagPacket nametagPacket(clientUsername);
 		sendMessage((unsigned char*)&nametagPacket, sizeof(nametagPacket));
 	}
-	OPositionPacket positionPacket(Main_Data::game_player->GetX(), Main_Data::game_player->GetY());
+	OPositionPacket positionPacket(
+		Main_Data::game_player->GetX(), 
+		Main_Data::game_player->GetY(), 
+		NpcSync::isCoveredAt(Main_Data::game_player->GetX(), Main_Data::game_player->GetY()), 
+		Main_Data::game_player->GetFacing(), 
+		Main_Data::game_player->GetFacing()
+	);
 	sendMessage((unsigned char*)&positionPacket, sizeof(positionPacket));
 	OMoveSpeedPacket speedPacket(Main_Data::game_player->GetMoveSpeed());
 	sendMessage((unsigned char*)&speedPacket, sizeof(speedPacket));

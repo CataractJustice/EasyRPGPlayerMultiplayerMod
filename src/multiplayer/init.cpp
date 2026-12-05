@@ -5,6 +5,7 @@
 #include "packets/mappacket.h"
 #include "multiplayer/multiplayercharacter.h"
 #include "multiplayer/npc_sync.h"
+#include "packets/positionpacket.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -159,6 +160,14 @@ void MultiplayerStart()
 
 void ChangeMap(int map) 
 {
+	OPositionPacket positionPacket(
+		Main_Data::game_player->GetX(), 
+		Main_Data::game_player->GetY(), 
+		NpcSync::isCoveredAt(Main_Data::game_player->GetX(), Main_Data::game_player->GetY()), 
+		Main_Data::game_player->GetFacing(), 
+		Main_Data::game_player->GetFacing()
+	);
+	sendPacket(positionPacket);
 	MultiplayerCharacter::ClearCharacters();
 	NpcSync::resetOwnCover();
 	sendPacket(MapPacket(map));
@@ -172,7 +181,8 @@ void MultiplayerUpdate()
 {
 	ConnectionUpdate();
 	NpcSync::updateCoverCache();
-	NpcSync::updateOwnCover();
+	//OPositionPacket sends cover info instead
+	//NpcSync::updateOwnCover();
 	MultiplayerCharacter::UpdateCharacters();
 	NpcSync::update();
 	updateOwnNametag();

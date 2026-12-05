@@ -13,6 +13,7 @@
 #include <cstdint>
 #include "textbubble.h"
 #include "nametags.h"
+#include "packets/positionpacket.h"
 
 class MultiplayerCharacter : public Game_PlayerBase
 {
@@ -20,7 +21,7 @@ private:
     uint64_t id;
 	std::string nametag;
 	std::string systemname;
-	std::queue<std::pair<int, int>> moveQueue;
+	std::queue<IPositionPacket> moveQueue;
 	int flashR, flashG, flashB, flashP, flashT;
 	Game_Actor* actors[ACTOR_SLOTS];
     std::vector<std::unique_ptr<TextBubble>> text_bubbles;
@@ -51,7 +52,7 @@ public:
 	// confirmed: the player is known to be in the current room (see `confirmed`)
 	static void MakeCharacter(uint64_t id);
 
-	void MultiplayerMove(int x, int y);
+	void MultiplayerMove(const IPositionPacket& packet);
 
 	// Their cover flag (see NpcSync::isCoveredAt), received from them
 	inline void SetCovered(bool covered) { theirCovered = covered; }
@@ -99,4 +100,5 @@ public:
 	static void OnMapDispose();
 	void CreateMessageBubble(const std::string text);
 	static int GetPlayerCount();
+	int GetMoveSpeed() const override;
 };

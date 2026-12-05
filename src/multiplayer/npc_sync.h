@@ -74,4 +74,6 @@ namespace NpcSync {
 	void clearPlayerEventLayers(uint64_t playerId);
 	// Updates per-frame sprite occlusion between Game_Events and MultiplayerCharacters.
 	void updateOcclusion();
+
+	bool hasSentZPacket(uint16_t eventId);
 }
