@@ -150,6 +150,10 @@ add_library(${PROJECT_NAME} OBJECT
 	src/fps_overlay.h
 	src/frame.cpp
 	src/frame.h
+	src/frame_buffer.cpp
+	src/frame_buffer.h
+	src/frame_capture.cpp
+	src/frame_capture.h
 	src/game_actor.cpp
 	src/game_actor.h
 	src/game_actors.cpp

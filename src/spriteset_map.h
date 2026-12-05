@@ -102,6 +102,42 @@ public:
 	/** @return y offset for the rendering of the tilemap and events */
 	int GetRenderOy() const;
 
+	/** @return whether horizontal map looping requires x clones */
+	bool GetNeedXClone() const;
+
+	/** @return whether vertical map looping requires y clones */
+	bool GetNeedYClone() const;
+
+	/** @return map width in pixels */
+	int GetMapTilesX() const;
+
+	/** @return map height in pixels */
+	int GetMapTilesY() const;
+
+	/** @return reference to tilemap */
+	Tilemap* GetTilemap() const;
+
+	/** @return reference to panorama plane */
+	Plane* GetPanoramaPlane() const;
+
+	/** @return reference to screen sprite */
+	Screen* GetScreenSprite() const;
+
+	/** @return reference to frame sprite (RPG2k3) */
+	Frame* GetFrameSprite() const;
+
+	/** @return timer1 sprite */
+	Sprite_Timer* GetTimer1() const;
+
+	/** @return timer2 sprite */
+	Sprite_Timer* GetTimer2() const;
+
+	/** @return character sprites */
+	const std::vector<std::unique_ptr<Sprite_Character>>& GetCharacterSprites() const;
+
+	/** @return airship shadow sprites */
+	const std::vector<std::unique_ptr<Sprite_AirshipShadow>>& GetAirshipShadows() const;
+
 protected:
 	std::unique_ptr<Tilemap> tilemap;
 	std::unique_ptr<Plane> panorama;
@@ -141,5 +177,53 @@ inline int Spriteset_Map::GetRenderOx() const {
 
 inline int Spriteset_Map::GetRenderOy() const {
 	return map_render_oy;
+}
+
+inline bool Spriteset_Map::GetNeedXClone() const {
+	return need_x_clone;
+}
+
+inline bool Spriteset_Map::GetNeedYClone() const {
+	return need_y_clone;
+}
+
+inline int Spriteset_Map::GetMapTilesX() const {
+	return map_tiles_x;
+}
+
+inline int Spriteset_Map::GetMapTilesY() const {
+	return map_tiles_y;
+}
+
+inline Tilemap* Spriteset_Map::GetTilemap() const {
+	return tilemap.get();
+}
+
+inline Plane* Spriteset_Map::GetPanoramaPlane() const {
+	return panorama.get();
+}
+
+inline Screen* Spriteset_Map::GetScreenSprite() const {
+	return screen.get();
+}
+
+inline Frame* Spriteset_Map::GetFrameSprite() const {
+	return frame.get();
+}
+
+inline Sprite_Timer* Spriteset_Map::GetTimer1() const {
+	return timer1.get();
+}
+
+inline Sprite_Timer* Spriteset_Map::GetTimer2() const {
+	return timer2.get();
+}
+
+inline const std::vector<std::unique_ptr<Sprite_Character>>& Spriteset_Map::GetCharacterSprites() const {
+	return character_sprites;
+}
+
+inline const std::vector<std::unique_ptr<Sprite_AirshipShadow>>& Spriteset_Map::GetAirshipShadows() const {
+	return airship_shadows;
 }
 #endif
