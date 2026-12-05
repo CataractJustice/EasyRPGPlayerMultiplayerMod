@@ -372,7 +372,9 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			return;
 		IEventPositionPacket pos;
 		memcpy(&pos, packetData, sizeof(IEventPositionPacket));
-		NpcSync::handlePacketEventMovement(pos.eventId, pos.x, pos.y);
+		unsigned int eid, x, y;
+		unpackIEventPositionPacket(eid, x, y, pos);
+		NpcSync::handlePacketEventMovement(eid, x, y);
 	}
 	break;
 	case DataPacketSlot::eventzchange:
