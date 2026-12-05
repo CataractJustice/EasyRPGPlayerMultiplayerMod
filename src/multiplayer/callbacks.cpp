@@ -16,7 +16,7 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
 
-void strToUserId(const std::string& userId64) 
+uint64_t strToUserId(const std::string& userId64) 
 {
 	uint64_t userId = 0;
 	const auto result = std::from_chars(

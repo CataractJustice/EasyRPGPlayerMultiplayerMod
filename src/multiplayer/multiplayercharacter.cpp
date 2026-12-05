@@ -144,8 +144,7 @@ void MultiplayerCharacter::Update()
 			SetX(nextX);
 			SetY(nextY);
 		}
-		this->SetCovered(covered || lastMoveCommandHadCover);
-		lastMoveCommandHadCover = covered;
+		this->SetCovered(covered);
 		//this->SetTransparency(transparency);
 		//this->SetFacing(facing);
 	}

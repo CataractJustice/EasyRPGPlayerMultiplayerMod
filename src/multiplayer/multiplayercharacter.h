@@ -36,7 +36,6 @@ private:
 	bool theirCovered = false;
 	// +1: above what we draw over their tile, -1: below it, 0: as normal
 	int coverState = 0;
-	bool lastMoveCommandHadCover = false;
 
 public:
 	inline void Confirm() { confirmed = true; }
