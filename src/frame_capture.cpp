@@ -13,6 +13,7 @@
 #include "sprite_timer.h"
 #include "sprite_airshipshadow.h"
 #include "multiplayer/multiplayercharacter.h"
+#include "multiplayer/settings.h"
 #include "cache.h"
 #include "scene_map.h"
 #include "scene.h"
@@ -68,7 +69,7 @@ FrameBuffer CaptureFrameBuffer(
 		const Spriteset_Map* spriteset,
 		const Game_Player* player,
 		const std::vector<Game_Event*>& events,
-		const Game_Vehicle* const vehicles[3],
+		const Game_Vehicle* vehicles[3],
 		Game_Screen* screen,
 		Game_Pictures* pictures,
 		const std::vector<std::shared_ptr<MultiplayerCharacter>>& remote_players,
@@ -137,6 +138,8 @@ FrameBuffer CaptureFrameBuffer(
 	fb.map_tiles_y = Game_Map::GetTilesY();
 	fb.map_data_down = Game_Map::GetMapDataDown();
 	fb.map_data_up = Game_Map::GetMapDataUp();
+	fb.map_passable_down = Game_Map::GetPassagesDown();
+	fb.map_passable_up = Game_Map::GetPassagesUp();
 
 	// Panorama
 	fb.panorama.ox = Game_Map::Parallax::GetX();
@@ -180,9 +183,15 @@ FrameBuffer CaptureFrameBuffer(
 
 		// Get bitmap name from character
 		if (character->GetSpriteName().empty()) {
-			// Tile-based character
-			fbs.bitmap_name = "Tile:" + std::to_string(character->GetTileId());
+			// Tile-based character - uses chipset tile
+			fbs.is_tile_character = true;
+			fbs.resource_type = FrameBufferSprite::ResourceType::Tile;
+			fbs.tile_id = character->GetTileId();
+			fbs.bitmap_name = Game_Map::GetChipsetName();
 		} else {
+			fbs.is_tile_character = false;
+			fbs.resource_type = FrameBufferSprite::ResourceType::Charset;
+			fbs.tile_id = 0;
 			fbs.bitmap_name = character->GetSpriteName();
 		}
 
@@ -226,6 +235,7 @@ FrameBuffer CaptureFrameBuffer(
 			fbs.visible = shadow->IsVisible();
 			fbs.dirty = shadow->GetDirty();
 			fbs.bitmap_name = "AirshipShadow";
+			fbs.resource_type = FrameBufferSprite::ResourceType::AirshipShadow;
 			fb.sprites.push_back(fbs);
 		}
 	}
@@ -260,6 +270,7 @@ FrameBuffer CaptureFrameBuffer(
 		fbs.visible = spr->IsVisible();
 		fbs.dirty = spr->GetDirty();
 		fbs.bitmap_name = "Timer";
+		fbs.resource_type = FrameBufferSprite::ResourceType::Timer;
 		fb.sprites.push_back(fbs);
 	}
 	if (spriteset->GetTimer2() && spriteset->GetTimer2()->IsVisible()) {
@@ -291,6 +302,7 @@ FrameBuffer CaptureFrameBuffer(
 		fbs.visible = spr->IsVisible();
 		fbs.dirty = spr->GetDirty();
 		fbs.bitmap_name = "Timer";
+		fbs.resource_type = FrameBufferSprite::ResourceType::Timer;
 		fb.sprites.push_back(fbs);
 	}
 
@@ -324,6 +336,7 @@ FrameBuffer CaptureFrameBuffer(
 		fbs.visible = spr->IsVisible();
 		fbs.dirty = false;
 		fbs.bitmap_name = "Screen";
+		fbs.resource_type = FrameBufferSprite::ResourceType::Screen;
 		fb.sprites.push_back(fbs);
 	}
 
@@ -357,6 +370,7 @@ FrameBuffer CaptureFrameBuffer(
 		fbs.visible = spr->IsVisible();
 		fbs.dirty = false;
 		fbs.bitmap_name = "Frame";
+		fbs.resource_type = FrameBufferSprite::ResourceType::Frame;
 		fb.sprites.push_back(fbs);
 	}
 
@@ -397,7 +411,8 @@ FrameBuffer CaptureFrameBuffer(
 							fbs.z = spr_pic->GetZ();
 							fbs.visible = spr_pic->IsVisible();
 							fbs.dirty = spr_pic->GetDirty();
-							fbs.bitmap_name = "Picture:" + pic->data.name;
+							fbs.bitmap_name = pic->data.name;
+							fbs.resource_type = FrameBufferSprite::ResourceType::Picture;
 							fb.sprites.push_back(fbs);
 							break;
 						}
@@ -411,8 +426,8 @@ FrameBuffer CaptureFrameBuffer(
 	for (const auto& mp_char : remote_players) {
 		if (mp_char && mp_char->sprite && mp_char->sprite->IsVisible()) {
 			capture_sprite(mp_char->sprite.get(), mp_char.get());
-			// Also capture nametag if visible
-			if (mp_char->nametag_sprite && mp_char->nametag_sprite->IsVisible()) {
+			// Also capture nametag if it should be displayed (matching MultiplayerCharacter::Update logic)
+			if (Settings::drawOtherNametags && mp_char->nametag_sprite && mp_char->IsConfirmed() && mp_char->IsVisible() && !mp_char->GetNametag().empty()) {
 				FrameBufferSprite fbs;
 				auto* spr = mp_char->nametag_sprite.get();
 				fbs.x = spr->GetX();
@@ -438,9 +453,15 @@ FrameBuffer CaptureFrameBuffer(
 				fbs.waver_depth = spr->GetWaverDepth();
 				fbs.waver_phase = spr->GetWaverPhase();
 				fbs.z = spr->GetZ();
-				fbs.visible = spr->IsVisible();
+				// Use visible=true since we know it should be displayed
+				fbs.visible = true;
 				fbs.dirty = spr->GetDirty();
-				fbs.bitmap_name = "Nametag:" + mp_char->GetNametag();
+				// Store the nametag text and system name for rendering
+				fbs.nametag_text = mp_char->GetNametag();
+				fbs.system_name = mp_char->GetSystem();
+				fbs.resource_type = FrameBufferSprite::ResourceType::Nametag;
+				Output::Debug("[FrameCapture] Captured nametag: text='{}', system='{}', z={}, x={}, y={}, visible={}",
+					fbs.nametag_text, fbs.system_name, fbs.z, fbs.x, fbs.y, fbs.visible);
 				fb.sprites.push_back(fbs);
 			}
 		}
@@ -469,6 +490,64 @@ bool DrawFrameFromBuffer(const std::vector<uint8_t>& buffer, Bitmap& dst) {
 bool DrawFrameFromBuffer(const FrameBuffer& buffer, Bitmap& dst) {
 	buffer.DrawToBitmap(dst);
 	return true;
+}
+
+// Base64 encoding helper
+static const char* base64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static std::string base64_encode(const std::string& input) {
+	std::string output;
+	output.reserve((input.size() + 2) / 3 * 4);
+	
+	for (size_t i = 0; i < input.size(); i += 3) {
+		uint32_t triplet = (static_cast<uint8_t>(input[i]) << 16);
+		if (i + 1 < input.size()) triplet |= (static_cast<uint8_t>(input[i + 1]) << 8);
+		if (i + 2 < input.size()) triplet |= static_cast<uint8_t>(input[i + 2]);
+		
+		output.push_back(base64_chars[(triplet >> 18) & 0x3F]);
+		output.push_back(base64_chars[(triplet >> 12) & 0x3F]);
+		output.push_back(i + 1 < input.size() ? base64_chars[(triplet >> 6) & 0x3F] : '=');
+		output.push_back(i + 2 < input.size() ? base64_chars[triplet & 0x3F] : '=');
+	}
+	
+	return output;
+}
+
+std::string TestFrameCaptureSerializeDeserializeRender() {
+	uint32_t frame_number = 0;
+	auto scene_map = std::dynamic_pointer_cast<Scene_Map>(Scene::Find(Scene::SceneType::Map));
+	if (!scene_map || !scene_map->spriteset) {
+		Output::Warning("[FrameCaptureTest] No active map scene or spriteset");
+		return {};
+	}
+
+	auto buffer = CreateFrameBuffer(frame_number);
+	if (buffer.empty()) {
+		Output::Warning("[FrameCaptureTest] CreateFrameBuffer returned empty buffer");
+		return {};
+	}
+
+	FrameBuffer fb = FrameBuffer::Deserialize(buffer);
+	if (fb.sprites.empty() && fb.map_data_down.empty() && fb.map_data_up.empty() && fb.panorama.bitmap_name.empty()) {
+		Output::Warning("[FrameCaptureTest] Deserialized frame buffer appears empty");
+		return {};
+	}
+
+	// Use actual screen dimensions (default 320x240) so tilemap rendering works correctly
+	Bitmap dst(Player::screen_width, Player::screen_height, true);
+	if (!DrawFrameFromBuffer(fb, dst)) {
+		Output::Warning("[FrameCaptureTest] DrawFrameFromBuffer failed");
+		return {};
+	}
+
+	std::ostringstream os;
+	if (!dst.WritePNG(os)) {
+		Output::Warning("[FrameCaptureTest] WritePNG failed");
+		return {};
+	}
+
+	std::string png_data = os.str();
+	return base64_encode(png_data);
 }
 
 } // namespace FrameCapture

@@ -37,6 +37,26 @@ struct FrameBufferSprite {
 	bool visible = true;
 	bool dirty = false;
 	std::string bitmap_name;
+	// Resource type for proper cache lookup
+	enum class ResourceType : uint8_t {
+		Charset,
+		Picture,
+		Tile,
+		Panorama,
+		Chipset,
+		AirshipShadow,
+		Timer,
+		Screen,
+		Frame,
+		Nametag
+	};
+	ResourceType resource_type = ResourceType::Charset;
+	// For tile-based characters (no charset, uses chipset tile)
+	bool is_tile_character = false;
+	int32_t tile_id = 0;
+	// For nametags: store the text and system font name
+	std::string nametag_text;
+	std::string system_name;
 };
 
 struct FrameBufferPlane {
@@ -114,6 +134,8 @@ public:
 	// Map tile data (for cross-map rendering)
 	std::vector<short> map_data_down;
 	std::vector<short> map_data_up;
+	std::vector<unsigned char> map_passable_down;
+	std::vector<unsigned char> map_passable_up;
 	int map_tiles_x = 0;
 	int map_tiles_y = 0;
 

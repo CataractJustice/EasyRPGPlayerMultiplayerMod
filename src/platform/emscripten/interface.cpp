@@ -21,6 +21,7 @@
 #include <emscripten/bind.h>
 #include <lcf/lsd/reader.h>
 #include <sstream>
+#include <vector>
 
 #include "system.h"
 #include "async_handler.h"
@@ -30,6 +31,7 @@
 #include "player.h"
 #include "scene_save.h"
 #include "output.h"
+#include "frame_capture.h"
 
 void Emscripten_Interface::Reset() {
 	Player::reset_flag = true;
@@ -171,6 +173,10 @@ bool Emscripten_Interface::ResetCanvas() {
 	return DisplayUi != nullptr;
 }
 
+std::string Emscripten_Interface::TestFrameCapture() {
+	return FrameCapture::TestFrameCaptureSerializeDeserializeRender();
+}
+
 // Binding code
 EMSCRIPTEN_BINDINGS(player_interface) {
 	emscripten::class_<Emscripten_Interface>("api")
@@ -186,6 +192,7 @@ EMSCRIPTEN_BINDINGS(player_interface) {
 		.class_function("refreshScene", &Emscripten_Interface::RefreshScene)
 		.class_function("takeScreenshot", &Emscripten_Interface::TakeScreenshot)
 		.class_function("resetCanvas", &Emscripten_Interface::ResetCanvas)
+		.class_function("testFrameCapture", &Emscripten_Interface::TestFrameCapture)
 	;
 
 	emscripten::class_<Emscripten_Interface_Private>("api_private")

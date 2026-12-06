@@ -7,6 +7,8 @@
 #include "plane.h"
 #include "output.h"
 #include "flash.h"
+#include "font.h"
+#include "text.h"
 #include <algorithm>
 #include <cstring>
 
@@ -96,6 +98,15 @@ std::vector<uint8_t> FrameBuffer::Serialize() const {
 	for (short val : map_data_up) {
 		write16(val);
 	}
+	// Passable data
+	write32(static_cast<uint32_t>(map_passable_down.size()));
+	for (unsigned char val : map_passable_down) {
+		write8(val);
+	}
+	write32(static_cast<uint32_t>(map_passable_up.size()));
+	for (unsigned char val : map_passable_up) {
+		write8(val);
+	}
 
 	// Panorama
 	auto& pa = panorama;
@@ -137,6 +148,14 @@ std::vector<uint8_t> FrameBuffer::Serialize() const {
 		write8(sp.visible);
 		write8(sp.dirty);
 		WriteString(buffer, sp.bitmap_name);
+		write8(sp.is_tile_character);
+		write32(sp.tile_id);
+		write8(static_cast<uint8_t>(sp.resource_type));
+		// For Nametag: store the text and system name
+		if (sp.resource_type == FrameBufferSprite::ResourceType::Nametag) {
+			WriteString(buffer, sp.nametag_text);
+			WriteString(buffer, sp.system_name);
+		}
 	}
 
 	return buffer;
@@ -248,6 +267,25 @@ FrameBuffer FrameBuffer::Deserialize(const std::vector<uint8_t>& data) {
 		read(&val, 2);
 		fb.map_data_up[i] = val;
 	}
+	
+	// Passable data
+	uint32_t passable_down_size;
+	readu32(passable_down_size);
+	fb.map_passable_down.resize(passable_down_size);
+	for (uint32_t i = 0; i < passable_down_size; ++i) {
+		uint8_t val;
+		read8(val);
+		fb.map_passable_down[i] = val;
+	}
+	
+	uint32_t passable_up_size;
+	readu32(passable_up_size);
+	fb.map_passable_up.resize(passable_up_size);
+	for (uint32_t i = 0; i < passable_up_size; ++i) {
+		uint8_t val;
+		read8(val);
+		fb.map_passable_up[i] = val;
+	}
 
 	// Panorama
 	auto& pa = fb.panorama;
@@ -291,6 +329,14 @@ FrameBuffer FrameBuffer::Deserialize(const std::vector<uint8_t>& data) {
 		read8(tmp8); sp.visible = tmp8;
 		read8(tmp8); sp.dirty = tmp8;
 		sp.bitmap_name = ReadString(ptr, end);
+		read8(tmp8); sp.is_tile_character = tmp8;
+		readi32(sp.tile_id);
+		read8(tmp8); sp.resource_type = static_cast<FrameBufferSprite::ResourceType>(tmp8);
+		// For Nametag: read the text and system name
+		if (sp.resource_type == FrameBufferSprite::ResourceType::Nametag) {
+			sp.nametag_text = ReadString(ptr, end);
+			sp.system_name = ReadString(ptr, end);
+		}
 	}
 
 	return fb;
@@ -322,91 +368,229 @@ void FrameBuffer::DrawToBitmap(Bitmap& dst) const {
 		}
 	}
 
-	// Draw tilemap lower layer
+	// Prepare tilemap layers if visible
+	BitmapRef chipset = nullptr;
+	TilemapLayer* tilemap_lower_layer = nullptr;
+	TilemapLayer* tilemap_upper_layer = nullptr;
+
 	if (tilemap_lower.visible && !chipset_name.empty() && !map_data_down.empty()) {
-		BitmapRef chipset = Cache::Chipset(chipset_name);
+		chipset = Cache::Chipset(chipset_name);
 		if (chipset) {
-			TilemapLayer tilemap_layer(0); // 0 = lower layer
-			tilemap_layer.SetChipset(chipset);
-			tilemap_layer.SetOx(tilemap_lower.ox + shake_x);
-			tilemap_layer.SetOy(tilemap_lower.oy);
-			tilemap_layer.SetRenderOx(tilemap_lower.render_ox);
-			tilemap_layer.SetRenderOy(tilemap_lower.render_oy);
-			tilemap_layer.SetTone(tilemap_lower.tone);
-			tilemap_layer.SetFastBlit(tilemap_lower.fast_blit);
-			// Set map data from captured frame buffer
-			tilemap_layer.SetMapData(map_data_down);
-			tilemap_layer.SetWidth(map_tiles_x);
-			tilemap_layer.SetHeight(map_tiles_y);
-			tilemap_layer.Draw(dst, static_cast<uint8_t>(tilemap_lower.z >> 56), tilemap_lower.render_ox, tilemap_lower.render_oy);
+			tilemap_lower_layer = new TilemapLayer(0); // 0 = lower layer
+			tilemap_lower_layer->SetChipset(chipset);
+			tilemap_lower_layer->SetOx(tilemap_lower.ox + shake_x);
+			tilemap_lower_layer->SetOy(tilemap_lower.oy);
+			tilemap_lower_layer->SetRenderOx(tilemap_lower.render_ox);
+			tilemap_lower_layer->SetRenderOy(tilemap_lower.render_oy);
+			tilemap_lower_layer->SetTone(tilemap_lower.tone);
+			tilemap_lower_layer->SetFastBlit(tilemap_lower.fast_blit);
+			tilemap_lower_layer->SetWidth(map_tiles_x);
+			tilemap_lower_layer->SetHeight(map_tiles_y);
+			tilemap_lower_layer->SetMapData(map_data_down);
+			tilemap_lower_layer->SetPassable(map_passable_down);
 		}
 	}
 
-	// Draw all sprites sorted by Z
-	std::vector<const FrameBufferSprite*> sorted_sprites;
-	sorted_sprites.reserve(sprites.size());
-	for (const auto& sp : sprites) {
-		if (sp.visible) {
-			sorted_sprites.push_back(&sp);
+	if (tilemap_upper.visible && !chipset_name.empty() && !map_data_up.empty()) {
+		if (!chipset) {
+			chipset = Cache::Chipset(chipset_name);
+		}
+		if (chipset) {
+			tilemap_upper_layer = new TilemapLayer(1); // 1 = upper layer
+			tilemap_upper_layer->SetChipset(chipset);
+			tilemap_upper_layer->SetOx(tilemap_upper.ox + shake_x);
+			tilemap_upper_layer->SetOy(tilemap_upper.oy);
+			tilemap_upper_layer->SetRenderOx(tilemap_upper.render_ox);
+			tilemap_upper_layer->SetRenderOy(tilemap_upper.render_oy);
+			tilemap_upper_layer->SetTone(tilemap_upper.tone);
+			tilemap_upper_layer->SetFastBlit(tilemap_upper.fast_blit);
+			tilemap_upper_layer->SetWidth(map_tiles_x);
+			tilemap_upper_layer->SetHeight(map_tiles_y);
+			tilemap_upper_layer->SetMapData(map_data_up);
+			tilemap_upper_layer->SetPassable(map_passable_up);
 		}
 	}
-	std::stable_sort(sorted_sprites.begin(), sorted_sprites.end(),
-		[](const FrameBufferSprite* a, const FrameBufferSprite* b) {
-			return a->z < b->z;
+
+	// Z values for tilemap sub-layers (matching TilemapLayer constructor)
+	// z_offset = 56 (64 - 8)
+	constexpr Drawable::Z_t z_offset = 56;
+	constexpr Drawable::Z_t Priority_TilesetBelow = 20ULL << z_offset;
+	constexpr Drawable::Z_t Priority_TilesetAbove = 50ULL << z_offset;
+
+	// Tilemap sub-layer Z values
+	Drawable::Z_t lower_tilebelow_z = tilemap_lower.z; // Priority_TilesetBelow
+	Drawable::Z_t lower_tileabove_z = Priority_TilesetAbove + 100;
+	Drawable::Z_t upper_tilebelow_z = tilemap_lower.z + 0x201; // Priority_TilesetBelow + 0x201
+	Drawable::Z_t upper_tileabove_z = Priority_TilesetAbove + 101;
+
+	// Collect all drawables (tilemap sub-layers + sprites) with their Z values
+	struct DrawCommand {
+		Drawable::Z_t z;
+		enum Type { TilemapLowerBelow, TilemapLowerAbove, TilemapUpperBelow, TilemapUpperAbove, Sprite } type;
+		const FrameBufferSprite* sprite = nullptr;
+	};
+	std::vector<DrawCommand> draw_commands;
+
+	// Add tilemap sub-layers
+	if (tilemap_lower_layer) {
+		draw_commands.push_back({lower_tilebelow_z, DrawCommand::TilemapLowerBelow});
+		draw_commands.push_back({lower_tileabove_z, DrawCommand::TilemapLowerAbove});
+	}
+	if (tilemap_upper_layer) {
+		draw_commands.push_back({upper_tilebelow_z, DrawCommand::TilemapUpperBelow});
+		draw_commands.push_back({upper_tileabove_z, DrawCommand::TilemapUpperAbove});
+	}
+
+	// Add sprites
+	for (const auto& sp : sprites) {
+		// Allow nametags even with empty bitmap_name (they generate bitmap from text)
+		if (sp.visible && (!sp.bitmap_name.empty() || sp.resource_type == FrameBufferSprite::ResourceType::Nametag)) {
+			draw_commands.push_back({sp.z, DrawCommand::Sprite, &sp});
+		}
+	}
+
+	// Sort by Z
+	std::stable_sort(draw_commands.begin(), draw_commands.end(),
+		[](const DrawCommand& a, const DrawCommand& b) {
+			return a.z < b.z;
 		});
 
-	for (const auto* sp : sorted_sprites) {
-		if (sp->bitmap_name.empty()) continue;
-		BitmapRef bmp = Cache::Charset(sp->bitmap_name);
-		if (!bmp) continue;
+	// Execute draw commands in Z order
+	for (const auto& cmd : draw_commands) {
+		switch (cmd.type) {
+			case DrawCommand::TilemapLowerBelow:
+				if (tilemap_lower_layer) {
+					tilemap_lower_layer->Draw(dst, 0, tilemap_lower.render_ox, tilemap_lower.render_oy);
+				}
+				break;
+			case DrawCommand::TilemapLowerAbove:
+				if (tilemap_lower_layer) {
+					tilemap_lower_layer->Draw(dst, 100, tilemap_lower.render_ox, tilemap_lower.render_oy);
+				}
+				break;
+			case DrawCommand::TilemapUpperBelow:
+				if (tilemap_upper_layer) {
+					tilemap_upper_layer->Draw(dst, 1, tilemap_upper.render_ox, tilemap_upper.render_oy);
+				}
+				break;
+			case DrawCommand::TilemapUpperAbove:
+				if (tilemap_upper_layer) {
+					tilemap_upper_layer->Draw(dst, 101, tilemap_upper.render_ox, tilemap_upper.render_oy);
+				}
+				break;
+			case DrawCommand::Sprite: {
+				const auto* sp = cmd.sprite;
+				if (!sp) continue;
+				// Skip if no bitmap name AND not a nametag (nametags generate their bitmap dynamically)
+				if (sp->bitmap_name.empty() && sp->resource_type != FrameBufferSprite::ResourceType::Nametag) continue;
+				
+				// Local variables for nametag origin (since sp is const)
+				int32_t nametag_ox = 0;
+				int32_t nametag_oy = 0;
+				
+				BitmapRef bmp;
+				switch (sp->resource_type) {
+					case FrameBufferSprite::ResourceType::Tile:
+						bmp = Cache::Tile(sp->bitmap_name, sp->tile_id);
+						break;
+					case FrameBufferSprite::ResourceType::Picture:
+						bmp = Cache::Picture(sp->bitmap_name, true);
+						break;
+					case FrameBufferSprite::ResourceType::Panorama:
+						bmp = Cache::Panorama(sp->bitmap_name);
+						break;
+					case FrameBufferSprite::ResourceType::Chipset:
+						bmp = Cache::Chipset(sp->bitmap_name);
+						break;
+					case FrameBufferSprite::ResourceType::Nametag: {
+						// Render nametag text using system font (like Nametags::UpdateNametagBitmap)
+						// Truncate to 8 characters like the original
+						std::string nametag = sp->nametag_text.substr(0, 8);
+						Output::Debug("[FrameBuffer] Drawing nametag: text='{}', system='{}', z={}, x={}, y={}",
+							nametag, sp->system_name, sp->z, sp->x, sp->y);
+						if (!nametag.empty()) {
+							FontRef font = Font::Tiny();
+							if (font) {
+								Rect text_size = Text::GetSize(*font, nametag);
+								if (text_size.width > 0 && text_size.height > 0) {
+									BitmapRef system = Cache::System(sp->system_name);
+									if (!system) {
+										system = Cache::SystemOrBlack();
+									}
+									if (system) {
+										constexpr int padding = 0;
+										int w = text_size.width + padding * 2;
+										int h = text_size.height + padding * 2;
+										bmp = Bitmap::Create(w, h, Color(0, 0, 0, 0));
+										if (bmp) {
+											Text::Draw(*bmp, padding, padding, *font, *system, 0, nametag);
+											// Set origin to center-bottom like NametagSprite does (use local vars for const sp)
+											nametag_ox = w / 2;
+											nametag_oy = h;
+											Output::Debug("[FrameBuffer] Nametag bitmap created: {}x{}, ox={}, oy={}", w, h, nametag_ox, nametag_oy);
+										} else {
+											Output::Warning("[FrameBuffer] Failed to create nametag bitmap");
+										}
+									}
+								}
+							}
+						}
+						break;
+					}
+					case FrameBufferSprite::ResourceType::Charset:
+					bmp = Cache::Charset(sp->bitmap_name);
+					break;
+					default:
+					break;
+				}
+				if (!bmp) continue;
 
-		Sprite sprite;
-		sprite.SetBitmap(bmp);
-		sprite.SetSrcRect(sp->src_rect);
-		sprite.SetSpriteRect(sp->sprite_rect);
-		sprite.SetX(sp->x + shake_x);
-		sprite.SetY(sp->y);
-		sprite.SetOx(sp->ox);
-		sprite.SetOy(sp->oy);
-		sprite.SetRenderOx(sp->render_ox);
-		sprite.SetRenderOy(sp->render_oy);
-		sprite.SetZoomX(sp->zoom_x);
-		sprite.SetZoomY(sp->zoom_y);
-		sprite.SetAngle(sp->angle);
-		sprite.SetFlipX(sp->flip_x);
-		sprite.SetFlipY(sp->flip_y);
-		sprite.SetBushDepth(sp->bush_depth);
-		sprite.SetOpacity(sp->opacity_top, sp->opacity_bottom);
-		sprite.SetBlendType(sp->blend_type);
-		sprite.SetBlendColor(sp->blend_color);
-		sprite.SetTone(sp->tone);
-		sprite.SetFlashEffect(sp->flash_effect);
-		sprite.SetWaverDepth(sp->waver_depth);
-		sprite.SetWaverPhase(sp->waver_phase);
-		sprite.SetZ(sp->z);
-		sprite.SetVisible(sp->visible);
-		sprite.Draw(dst);
-	}
-
-	// Draw tilemap upper layer
-	if (tilemap_upper.visible && !chipset_name.empty() && !map_data_up.empty()) {
-		BitmapRef chipset = Cache::Chipset(chipset_name);
-		if (chipset) {
-			TilemapLayer tilemap_layer(1); // 1 = upper layer
-			tilemap_layer.SetChipset(chipset);
-			tilemap_layer.SetOx(tilemap_upper.ox + shake_x);
-			tilemap_layer.SetOy(tilemap_upper.oy);
-			tilemap_layer.SetRenderOx(tilemap_upper.render_ox);
-			tilemap_layer.SetRenderOy(tilemap_upper.render_oy);
-			tilemap_layer.SetTone(tilemap_upper.tone);
-			tilemap_layer.SetFastBlit(tilemap_upper.fast_blit);
-			// Set map data from captured frame buffer
-			tilemap_layer.SetMapData(map_data_up);
-			tilemap_layer.SetWidth(map_tiles_x);
-			tilemap_layer.SetHeight(map_tiles_y);
-			tilemap_layer.Draw(dst, static_cast<uint8_t>(tilemap_upper.z >> 56), tilemap_upper.render_ox, tilemap_upper.render_oy);
+				Sprite sprite;
+				sprite.SetBitmap(bmp);
+				// For Nametag: use full bitmap rect since we just created it
+				if (sp->resource_type == FrameBufferSprite::ResourceType::Nametag) {
+					sprite.SetSrcRect(Rect{0, 0, bmp->GetWidth(), bmp->GetHeight()});
+					sprite.SetSpriteRect(Rect{0, 0, bmp->GetWidth(), bmp->GetHeight()});
+				} else {
+					sprite.SetSrcRect(sp->src_rect);
+					sprite.SetSpriteRect(sp->sprite_rect);
+				}
+				sprite.SetX(sp->x + shake_x);
+				sprite.SetY(sp->y);
+				// Use nametag-specific origin for nametags, otherwise use sprite origin
+				if (sp->resource_type == FrameBufferSprite::ResourceType::Nametag) {
+					sprite.SetOx(nametag_ox);
+					sprite.SetOy(nametag_oy);
+				} else {
+					sprite.SetOx(sp->ox);
+					sprite.SetOy(sp->oy);
+				}
+				sprite.SetRenderOx(sp->render_ox);
+				sprite.SetRenderOy(sp->render_oy);
+				sprite.SetZoomX(sp->zoom_x);
+				sprite.SetZoomY(sp->zoom_y);
+				sprite.SetAngle(sp->angle);
+				sprite.SetFlipX(sp->flip_x);
+				sprite.SetFlipY(sp->flip_y);
+				sprite.SetBushDepth(sp->bush_depth);
+				sprite.SetOpacity(sp->opacity_top, sp->opacity_bottom);
+				sprite.SetBlendType(sp->blend_type);
+				sprite.SetBlendColor(sp->blend_color);
+				sprite.SetTone(sp->tone);
+				sprite.SetFlashEffect(sp->flash_effect);
+				sprite.SetWaverDepth(sp->waver_depth);
+				sprite.SetWaverPhase(sp->waver_phase);
+				sprite.SetZ(sp->z);
+				sprite.SetVisible(sp->visible);
+				sprite.Draw(dst);
+				break;
+			}
 		}
 	}
+
+	// Cleanup
+	delete tilemap_lower_layer;
+	delete tilemap_upper_layer;
 
 	// Apply screen tone/flash
 	if (screen_effect.tone.red != 0 || screen_effect.tone.green != 0 ||
@@ -416,15 +600,12 @@ void FrameBuffer::DrawToBitmap(Bitmap& dst) const {
 	}
 
 	if (screen_effect.flash_time_left > 0) {
-		// Flash effect - apply to entire screen
 		Color flash_color = Flash::MakeColor(
 			screen_effect.flash_color.red,
 			screen_effect.flash_color.green,
 			screen_effect.flash_color.blue,
 			screen_effect.flash_current_level);
-		// Apply flash as a full-screen overlay
 		if (flash_color.alpha > 0) {
-			// Simple full-screen flash overlay
 			dst.FillRect(Rect{0, 0, dst.GetWidth(), dst.GetHeight()}, flash_color);
 		}
 	}

@@ -39,6 +39,9 @@ bool DrawFrameFromBuffer(const std::vector<uint8_t>& buffer, Bitmap& dst);
 // Renders a frame buffer object to a bitmap
 bool DrawFrameFromBuffer(const FrameBuffer& buffer, Bitmap& dst);
 
+// Test function: captures frame, serializes, deserializes, renders to bitmap, returns PNG bytes as string
+std::string TestFrameCaptureSerializeDeserializeRender();
+
 } // namespace FrameCapture
 
 #endif
