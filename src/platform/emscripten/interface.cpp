@@ -177,6 +177,14 @@ std::string Emscripten_Interface::TestFrameCapture() {
 	return FrameCapture::TestFrameCaptureSerializeDeserializeRender();
 }
 
+std::vector<uint8_t> Emscripten_Interface::TestFrameCaptureRawBuffer() {
+	return FrameCapture::TestFrameCaptureRawBuffer();
+}
+
+std::string Emscripten_Interface::RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer) {
+	return FrameCapture::RenderFrameBufferFromBinary(buffer);
+}
+
 // Binding code
 EMSCRIPTEN_BINDINGS(player_interface) {
 	emscripten::class_<Emscripten_Interface>("api")
@@ -193,6 +201,8 @@ EMSCRIPTEN_BINDINGS(player_interface) {
 		.class_function("takeScreenshot", &Emscripten_Interface::TakeScreenshot)
 		.class_function("resetCanvas", &Emscripten_Interface::ResetCanvas)
 		.class_function("testFrameCapture", &Emscripten_Interface::TestFrameCapture)
+		.class_function("testFrameCaptureRawBuffer", &Emscripten_Interface::TestFrameCaptureRawBuffer)
+		.class_function("renderFrameBufferFromBinary", &Emscripten_Interface::RenderFrameBufferFromBinary)
 	;
 
 	emscripten::class_<Emscripten_Interface_Private>("api_private")

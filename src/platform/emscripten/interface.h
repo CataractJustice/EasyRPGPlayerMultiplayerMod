@@ -32,6 +32,8 @@ public:
 	static void Reset();
 	static bool ResetCanvas();
 	static std::string TestFrameCapture();
+	static std::vector<uint8_t> TestFrameCaptureRawBuffer();
+	static std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer);
 };
 
 class Emscripten_Interface_Private {

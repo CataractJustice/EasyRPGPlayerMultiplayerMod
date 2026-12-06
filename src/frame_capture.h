@@ -42,6 +42,12 @@ bool DrawFrameFromBuffer(const FrameBuffer& buffer, Bitmap& dst);
 // Test function: captures frame, serializes, deserializes, renders to bitmap, returns PNG bytes as string
 std::string TestFrameCaptureSerializeDeserializeRender();
 
+// Test function: captures frame and returns raw serialized frame buffer as binary vector
+std::vector<uint8_t> TestFrameCaptureRawBuffer();
+
+// Renders a frame buffer from binary data to PNG, returns base64 encoded PNG string
+std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer);
+
 } // namespace FrameCapture
 
 #endif

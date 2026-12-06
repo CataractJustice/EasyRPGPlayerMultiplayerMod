@@ -466,18 +466,6 @@ FrameBuffer CaptureFrameBuffer(
 			}
 		}
 	}
-
-	// Capture message window if active - skipped for now as it requires access to private members
-#if 0
-	if (Main_Data::game_message->IsMessageActive()) {
-		auto scene_map = std::dynamic_pointer_cast<Scene_Map>(Scene::Find(Scene::SceneType::Map));
-		if (scene_map && scene_map->message_window) {
-			// The message window is drawn separately, not in the drawable list
-			// We could capture it but it's complex - skip for now
-		}
-	}
-#endif
-
 	return fb;
 }
 
@@ -503,6 +491,24 @@ static std::string base64_encode(const std::string& input) {
 		uint32_t triplet = (static_cast<uint8_t>(input[i]) << 16);
 		if (i + 1 < input.size()) triplet |= (static_cast<uint8_t>(input[i + 1]) << 8);
 		if (i + 2 < input.size()) triplet |= static_cast<uint8_t>(input[i + 2]);
+		
+		output.push_back(base64_chars[(triplet >> 18) & 0x3F]);
+		output.push_back(base64_chars[(triplet >> 12) & 0x3F]);
+		output.push_back(i + 1 < input.size() ? base64_chars[(triplet >> 6) & 0x3F] : '=');
+		output.push_back(i + 2 < input.size() ? base64_chars[triplet & 0x3F] : '=');
+	}
+	
+	return output;
+}
+
+static std::string base64_encode(const std::vector<uint8_t>& input) {
+	std::string output;
+	output.reserve((input.size() + 2) / 3 * 4);
+	
+	for (size_t i = 0; i < input.size(); i += 3) {
+		uint32_t triplet = (input[i] << 16);
+		if (i + 1 < input.size()) triplet |= (input[i + 1] << 8);
+		if (i + 2 < input.size()) triplet |= input[i + 2];
 		
 		output.push_back(base64_chars[(triplet >> 18) & 0x3F]);
 		output.push_back(base64_chars[(triplet >> 12) & 0x3F]);
@@ -550,4 +556,69 @@ std::string TestFrameCaptureSerializeDeserializeRender() {
 	return base64_encode(png_data);
 }
 
+// Test function: captures frame and returns raw serialized frame buffer as binary vector
+std::vector<uint8_t> TestFrameCaptureRawBuffer() {
+	uint32_t frame_number = 0;
+	auto scene_map = std::dynamic_pointer_cast<Scene_Map>(Scene::Find(Scene::SceneType::Map));
+	if (!scene_map || !scene_map->spriteset) {
+		Output::Warning("[FrameCaptureTest] No active map scene or spriteset");
+		return {};
+	}
+
+	auto buffer = CreateFrameBuffer(frame_number);
+	if (buffer.empty()) {
+		Output::Warning("[FrameCaptureTest] CreateFrameBuffer returned empty buffer");
+		return {};
+	}
+
+	return buffer;
+}
+
+// Renders a frame buffer from binary data to PNG, returns base64 encoded PNG string
+std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer) {
+	if (buffer.size() == 0) {
+		Output::Warning("[FrameCapture] Empty buffer provided to RenderFrameBufferFromBinary");
+		return {};
+	}
+	FrameBuffer fb = FrameBuffer::Deserialize(buffer);
+	if (fb.sprites.empty() && fb.map_data_down.empty() && fb.map_data_up.empty() && fb.panorama.bitmap_name.empty()) {
+		Output::Warning("[FrameCapture] Deserialized frame buffer appears empty");
+		return {};
+	}
+
+	// Use actual screen dimensions (default 320x240) so tilemap rendering works correctly
+	Bitmap dst(Player::screen_width, Player::screen_height, true);
+	if (!DrawFrameFromBuffer(fb, dst)) {
+		Output::Warning("[FrameCapture] DrawFrameFromBuffer failed");
+		return {};
+	}
+
+	std::ostringstream os;
+	if (!dst.WritePNG(os)) {
+		Output::Warning("[FrameCapture] WritePNG failed");
+		return {};
+	}
+
+	std::string png_data = os.str();
+	return base64_encode(png_data);
+}
+
 } // namespace FrameCapture
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/bind.h>
+
+std::vector<uint8_t> CreateFrameBufferForJS() {
+	return FrameCapture::CreateFrameBuffer(0);
+}
+
+std::string RenderFrameBufferFromBinaryForJS(const std::vector<uint8_t> data) {
+	return FrameCapture::RenderFrameBufferFromBinary(data);
+}
+
+EMSCRIPTEN_BINDINGS(frame_capture_module) {
+	emscripten::register_vector<uint8_t>("Uint8Array");
+	emscripten::function("createFrameBuffer", &CreateFrameBufferForJS);
+	emscripten::function("renderFrameBufferFromBinary", &RenderFrameBufferFromBinaryForJS);
+}
+#endif
