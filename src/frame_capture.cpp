@@ -15,6 +15,7 @@
 #include "multiplayer/multiplayercharacter.h"
 #include "multiplayer/settings.h"
 #include "cache.h"
+#include "async_handler.h"
 #include "scene_map.h"
 #include "scene.h"
 #include "player.h"
@@ -574,6 +575,38 @@ std::vector<uint8_t> TestFrameCaptureRawBuffer() {
 	return buffer;
 }
 
+int EnsureFrameBufferResources(const std::vector<uint8_t>& buffer) {
+	if (buffer.empty()) {
+		return 0;
+	}
+
+	FrameBuffer fb = FrameBuffer::Deserialize(buffer);
+	const auto requests = fb.GetResourceRequests();
+
+	int pending = 0;
+	for (const auto& req : requests) {
+		const std::string& folder = req.first;
+		const std::string& file = req.second;
+
+		FileRequestAsync* request = AsyncHandler::RequestFile(folder, file);
+		if (request->IsReady()) {
+			// Already downloaded (or previously failed) - nothing to wait for.
+			continue;
+		}
+
+		// Mark as graphic so the normal map transition logic doesn't block on it,
+		// then start the (possibly async) download.
+		request->SetGraphicFile(true);
+		request->Start();
+
+		if (!request->IsReady()) {
+			++pending;
+		}
+	}
+
+	return pending;
+}
+
 // Renders a frame buffer from binary data to PNG, returns base64 encoded PNG string
 std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer) {
 	if (buffer.size() == 0) {
@@ -584,6 +617,23 @@ std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer) {
 	if (fb.sprites.empty() && fb.map_data_down.empty() && fb.map_data_up.empty() && fb.panorama.bitmap_name.empty()) {
 		Output::Warning("[FrameCapture] Deserialized frame buffer appears empty");
 		return {};
+	}
+
+	// Drop any cached placeholder (e.g. checkerboard) bitmaps for the resources
+	// referenced by this buffer so they are re-read from the (now downloaded)
+	// game filesystem instead of rendering a stale missing-graphic placeholder.
+	{
+		const auto requests = fb.GetResourceRequests();
+		std::vector<std::string> sections;
+		for (const auto& req : requests) {
+			const std::string& section = req.first;
+			if (std::find(sections.begin(), sections.end(), section) == sections.end()) {
+				sections.push_back(section);
+			}
+		}
+		for (const auto& section : sections) {
+			Cache::Invalidate(section);
+		}
 	}
 
 	// Use actual screen dimensions (default 320x240) so tilemap rendering works correctly
@@ -616,9 +666,14 @@ std::string RenderFrameBufferFromBinaryForJS(const std::vector<uint8_t> data) {
 	return FrameCapture::RenderFrameBufferFromBinary(data);
 }
 
+int EnsureFrameBufferResourcesForJS(const std::vector<uint8_t> data) {
+	return FrameCapture::EnsureFrameBufferResources(data);
+}
+
 EMSCRIPTEN_BINDINGS(frame_capture_module) {
 	emscripten::register_vector<uint8_t>("Uint8Array");
 	emscripten::function("createFrameBuffer", &CreateFrameBufferForJS);
 	emscripten::function("renderFrameBufferFromBinary", &RenderFrameBufferFromBinaryForJS);
+	emscripten::function("ensureFrameBufferResources", &EnsureFrameBufferResourcesForJS);
 }
 #endif

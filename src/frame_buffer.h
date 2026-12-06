@@ -5,6 +5,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <utility>
 #include "color.h"
 #include "tone.h"
 #include "rect.h"
@@ -153,6 +154,11 @@ public:
 
 	// Draw the frame to a bitmap
 	void DrawToBitmap(class Bitmap& dst) const;
+
+	// Collects all external resources (folder, file) referenced by this buffer.
+	// Used to ensure the resources are downloaded before rendering on platforms
+	// that load game assets asynchronously (e.g. Emscripten).
+	std::vector<std::pair<std::string, std::string>> GetResourceRequests() const;
 
 private:
 	// Helper to write string to buffer

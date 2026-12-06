@@ -48,6 +48,12 @@ std::vector<uint8_t> TestFrameCaptureRawBuffer();
 // Renders a frame buffer from binary data to PNG, returns base64 encoded PNG string
 std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer);
 
+// Ensures all resources (charsets, chipsets, panoramas, pictures, system) referenced
+// by the frame buffer are available locally. On platforms that load game assets
+// asynchronously (e.g. Emscripten) missing resources are queued for download.
+// Returns the number of resources still pending download (0 when ready to render).
+int EnsureFrameBufferResources(const std::vector<uint8_t>& buffer);
+
 } // namespace FrameCapture
 
 #endif

@@ -342,6 +342,49 @@ FrameBuffer FrameBuffer::Deserialize(const std::vector<uint8_t>& data) {
 	return fb;
 }
 
+std::vector<std::pair<std::string, std::string>> FrameBuffer::GetResourceRequests() const {
+	std::vector<std::pair<std::string, std::string>> requests;
+	auto add = [&requests](const std::string& dir, const std::string& file) {
+		if (file.empty()) {
+			return;
+		}
+		requests.emplace_back(dir, file);
+	};
+
+	// Map-level resources
+	add("ChipSet", chipset_name);
+	add("Panorama", parallax_name);
+
+	// Sprite resources
+	for (const auto& sp : sprites) {
+		switch (sp.resource_type) {
+			case FrameBufferSprite::ResourceType::Charset:
+				add("CharSet", sp.bitmap_name);
+				break;
+			case FrameBufferSprite::ResourceType::Picture:
+				add("Picture", sp.bitmap_name);
+				break;
+			case FrameBufferSprite::ResourceType::Tile:
+			case FrameBufferSprite::ResourceType::Chipset:
+				// Tile sprites reference the chipset bitmap
+				add("ChipSet", sp.bitmap_name);
+				break;
+			case FrameBufferSprite::ResourceType::Panorama:
+				add("Panorama", sp.bitmap_name);
+				break;
+			case FrameBufferSprite::ResourceType::Nametag:
+				add("System", sp.system_name);
+				break;
+			default:
+				// AirshipShadow, Timer, Screen, Frame are not rendered from
+				// external files in DrawToBitmap, so nothing to request here.
+				break;
+		}
+	}
+
+	return requests;
+}
+
 void FrameBuffer::DrawToBitmap(Bitmap& dst) const {
 	// Clear the destination
 	dst.Clear();
