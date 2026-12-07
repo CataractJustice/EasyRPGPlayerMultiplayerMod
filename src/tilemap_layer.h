@@ -93,6 +93,18 @@ public:
 	void SetAnimationType(int type);
 	void OnSubstitute();
 	/**
+	 * Uses the given tile substitution table of the layer, instead of the one of the current map.
+	 * For tilemaps that show a map other than the one the player is standing on.
+	 *
+	 * @param nsubstitutions substitution table, 144 entries with values below 144
+	 */
+	void SetSubstitutions(std::vector<uint8_t> nsubstitutions);
+	/**
+	 * Decides whether the tilemap wraps around its edges, instead of asking the current map.
+	 * For tilemaps that show a map other than the one the player is standing on.
+	 */
+	void SetLoopOverride(bool horizontal, bool vertical);
+	/**
 	 * Influences how tiles of the tilemap are blitted.
 	 * When enabled the opacity information of the tile is ignored and a opaque
 	 * tile is assumed (Faster).
@@ -118,6 +130,9 @@ private:
 	int animation_type = 0;
 	int layer = 0;
 	bool fast_blit = false;
+	bool loop_override = false;
+	bool loop_override_h = false;
+	bool loop_override_v = false;
 
 	void CreateTileCache(const std::vector<short>& nmap_data);
 	void CreateTileCacheAt(int x, int y, int tile_id);
@@ -263,6 +278,16 @@ inline void TilemapLayer::SetAnimationType(int type) {
 
 inline void TilemapLayer::SetFastBlit(bool fast) {
 	fast_blit = fast;
+}
+
+inline void TilemapLayer::SetSubstitutions(std::vector<uint8_t> nsubstitutions) {
+	substitutions = std::move(nsubstitutions);
+}
+
+inline void TilemapLayer::SetLoopOverride(bool horizontal, bool vertical) {
+	loop_override = true;
+	loop_override_h = horizontal;
+	loop_override_v = vertical;
 }
 
 inline TilemapLayer::TileData& TilemapLayer::GetDataCache(int x, int y) {

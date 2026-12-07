@@ -274,8 +274,8 @@ void TilemapLayer::Draw(Bitmap& dst, uint8_t z_order, int render_ox, int render_
 		++tiles_y;
 	}
 
-	const bool loop_h = Game_Map::LoopHorizontal();
-	const bool loop_v = Game_Map::LoopVertical();
+	const bool loop_h = loop_override ? loop_override_h : Game_Map::LoopHorizontal();
+	const bool loop_v = loop_override ? loop_override_v : Game_Map::LoopVertical();
 
 	auto div_rounding_down = [](int n, int m) {
 		if (n >= 0) return n / m;
@@ -438,7 +438,9 @@ void TilemapLayer::CreateTileCache(const std::vector<short>& nmap_data) {
 	data_cache_vec.resize(width * height);
 	for (int x = 0; x < width; x++) {
 		for (int y = 0; y < height; y++) {
-			auto tile_id = nmap_data[x + y * width];
+			// Map data that is shorter than the map is treated as empty tiles
+			const size_t index = static_cast<size_t>(x) + static_cast<size_t>(y) * width;
+			auto tile_id = index < nmap_data.size() ? nmap_data[index] : 0;
 			CreateTileCacheAt(x, y, tile_id);
 		}
 	}
@@ -450,20 +452,27 @@ void TilemapLayer::CreateTileCacheAt(int x, int y, int tile_id) {
 	tile.z = TileBelow;
 
 	// Calculate the tile Z
+	// The tables can come from a frame capture made by somebody else, so every index is checked
+	auto passable_at = [this](int index) -> uint8_t {
+		return (index >= 0 && static_cast<size_t>(index) < passable.size()) ? passable[index] : 0;
+	};
+	auto substitution_at = [this](int index) -> int {
+		return (index >= 0 && static_cast<size_t>(index) < substitutions.size()) ? substitutions[index] : 0;
+	};
 	if (!passable.empty()) {
 		if (tile.ID >= BLOCK_F) { // Upper layer
-			if ((passable[substitutions[tile.ID - BLOCK_F]] & Passable::Above) != 0)
+			if ((passable_at(substitution_at(tile.ID - BLOCK_F)) & Passable::Above) != 0)
 				tile.z = TileAbove + 1; // Upper sublayer
 			else
 				tile.z = TileBelow + 1; // Lower sublayer
 
 		} else { // Lower layer
 			int chip_index =
-					tile.ID >= BLOCK_E ? substitutions[tile.ID - BLOCK_E] + 18 :
+					tile.ID >= BLOCK_E ? substitution_at(tile.ID - BLOCK_E) + 18 :
 					tile.ID >= BLOCK_D ? (tile.ID - BLOCK_D) / 50 + 6 :
 					tile.ID >= BLOCK_C ? (tile.ID - BLOCK_C) / 50 + 3 :
 					tile.ID / 1000;
-			if ((passable[chip_index] & (Passable::Wall | Passable::Above)) != 0)
+			if ((passable_at(chip_index) & (Passable::Wall | Passable::Above)) != 0)
 				tile.z = TileAbove; // Upper sublayer
 			else
 				tile.z = TileBelow; // Lower sublayer
