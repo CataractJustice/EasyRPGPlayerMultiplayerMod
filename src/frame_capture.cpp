@@ -25,6 +25,96 @@
 
 namespace FrameCapture {
 
+namespace {
+
+int FloorDiv(int n, int m) {
+	return n >= 0 ? n / m : -((-n + m - 1) / m);
+}
+
+int Mod(int n, int m) {
+	const int rem = n % m;
+	return rem >= 0 ? rem : rem + m;
+}
+
+// The columns (or rows) of the map that are stored for one axis: the index of the first one and how
+// many there are. The span covers the screen plus a margin, like TilemapLayer::Draw walks over it.
+struct TileSpan {
+	int first;
+	int count;
+};
+
+TileSpan MakeTileSpan(int scroll, int screen_size, int map_size, bool loops) {
+	// One tile more than fits on the screen, for the partial tile at the border
+	int first = FloorDiv(scroll, TILE_SIZE) - FrameBufferFormat::TileWindowMargin;
+	int count = (screen_size + TILE_SIZE - 1) / TILE_SIZE + 1 + 2 * FrameBufferFormat::TileWindowMargin;
+	if (!loops) {
+		// Tiles outside of a map that does not loop are not drawn at all, so they are not stored either
+		const int last = std::min(first + count, map_size);
+		first = std::max(first, 0);
+		count = std::max(last - first, 0);
+	}
+	count = std::min(count, static_cast<int>(FrameBufferFormat::MaxTileWindowSize));
+	return {first, count};
+}
+
+// Stores the tiles that are on screen, and sets where the screen starts inside of them.
+// scroll_x / scroll_y: position of the top left corner of the screen in the map, in pixels (as in
+// TilemapLayer::Draw: tilemap ox - render ox).
+void CaptureTileWindow(FrameBuffer& fb, int scroll_x, int scroll_y) {
+	auto& tiles = fb.tiles;
+	tiles = FrameBufferTileWindow();
+
+	const int map_w = Game_Map::GetTilesX();
+	const int map_h = Game_Map::GetTilesY();
+	const std::vector<short>& map_down = Game_Map::GetMapDataDown();
+	const std::vector<short>& map_up = Game_Map::GetMapDataUp();
+	const size_t map_size = static_cast<size_t>(std::max(map_w, 0)) * static_cast<size_t>(std::max(map_h, 0));
+
+	int rel_x = 0;
+	int rel_y = 0;
+	if (map_w > 0 && map_h > 0 && map_down.size() >= map_size && map_up.size() >= map_size) {
+		const bool loop_h = Game_Map::LoopHorizontal();
+		const bool loop_v = Game_Map::LoopVertical();
+		const TileSpan xs = MakeTileSpan(scroll_x, fb.screen_width, map_w, loop_h);
+		const TileSpan ys = MakeTileSpan(scroll_y, fb.screen_height, map_h, loop_v);
+
+		tiles.width = xs.count;
+		tiles.height = ys.count;
+		tiles.down.resize(static_cast<size_t>(xs.count) * ys.count);
+		tiles.up.resize(tiles.down.size());
+		for (int y = 0; y < ys.count; ++y) {
+			const int map_y = loop_v ? Mod(ys.first + y, map_h) : ys.first + y;
+			for (int x = 0; x < xs.count; ++x) {
+				const int map_x = loop_h ? Mod(xs.first + x, map_w) : xs.first + x;
+				const size_t from = static_cast<size_t>(map_x) + static_cast<size_t>(map_y) * map_w;
+				const size_t to = static_cast<size_t>(x) + static_cast<size_t>(y) * xs.count;
+				tiles.down[to] = map_down[from];
+				tiles.up[to] = map_up[from];
+			}
+		}
+
+		// The first stored column is column 0 of the window now
+		rel_x = scroll_x - xs.first * TILE_SIZE;
+		rel_y = scroll_y - ys.first * TILE_SIZE;
+	}
+
+	tiles.passable_down = Game_Map::GetPassagesDown();
+	tiles.passable_up = Game_Map::GetPassagesUp();
+	tiles.substitution_down = Game_Map::GetTilesLayer(0);
+	tiles.substitution_up = Game_Map::GetTilesLayer(1);
+
+	fb.tilemap_lower.ox = rel_x;
+	fb.tilemap_lower.oy = rel_y;
+	fb.tilemap_lower.render_ox = 0;
+	fb.tilemap_lower.render_oy = 0;
+	fb.tilemap_upper.ox = rel_x;
+	fb.tilemap_upper.oy = rel_y;
+	fb.tilemap_upper.render_ox = 0;
+	fb.tilemap_upper.render_oy = 0;
+}
+
+} // namespace
+
 std::vector<uint8_t> CreateFrameBuffer(uint32_t frame_number) {
 	auto scene_map = std::dynamic_pointer_cast<Scene_Map>(Scene::Find(Scene::SceneType::Map));
 	if (!scene_map || !scene_map->spriteset) {
@@ -80,6 +170,8 @@ FrameBuffer CaptureFrameBuffer(
 	fb.frame_number = frame_number;
 	fb.timestamp = frame_number; // Use frame number as timestamp since Game_Clock::GetFrameTime() doesn't have count()
 	fb.map_id = static_cast<uint32_t>(Game_Map::GetMapId());
+	fb.screen_width = std::min(Player::screen_width, static_cast<int>(FrameBufferFormat::MaxScreenWidth));
+	fb.screen_height = std::min(Player::screen_height, static_cast<int>(FrameBufferFormat::MaxScreenHeight));
 	fb.chipset_name = std::string(Game_Map::GetChipsetName());
 	fb.parallax_name = std::string(Game_Map::Parallax::GetName());
 
@@ -125,22 +217,14 @@ FrameBuffer CaptureFrameBuffer(
 	fb.tilemap_lower.fast_blit = false;
 	fb.tilemap_lower.tone = screen->GetTone();
 
-	fb.tilemap_upper.ox = fb.tilemap_lower.ox;
-	fb.tilemap_upper.oy = fb.tilemap_lower.oy;
-	fb.tilemap_upper.render_ox = fb.tilemap_lower.render_ox;
-	fb.tilemap_upper.render_oy = fb.tilemap_lower.render_oy;
 	fb.tilemap_upper.z = Priority_TilesetAbove;
 	fb.tilemap_upper.visible = true;
 	fb.tilemap_upper.fast_blit = false;
 	fb.tilemap_upper.tone = screen->GetTone();
 
-	// Map tile data (for cross-map rendering)
-	fb.map_tiles_x = Game_Map::GetTilesX();
-	fb.map_tiles_y = Game_Map::GetTilesY();
-	fb.map_data_down = Game_Map::GetMapDataDown();
-	fb.map_data_up = Game_Map::GetMapDataUp();
-	fb.map_passable_down = Game_Map::GetPassagesDown();
-	fb.map_passable_up = Game_Map::GetPassagesUp();
+	// Map tile data (for cross-map rendering): only the tiles that are on the screen. This also
+	// sets the scroll position of both tilemap layers, relative to the stored tiles.
+	CaptureTileWindow(fb, fb.tilemap_lower.ox - fb.tilemap_lower.render_ox, fb.tilemap_lower.oy - fb.tilemap_lower.render_oy);
 
 	// Panorama
 	fb.panorama.ox = Game_Map::Parallax::GetX();
@@ -151,9 +235,22 @@ FrameBuffer CaptureFrameBuffer(
 	fb.panorama.visible = !fb.parallax_name.empty();
 	fb.panorama.bitmap_name = fb.parallax_name;
 
+	// Characters and nametags that are nowhere near the screen are left out: they only make the
+	// buffer bigger and show what is going on somewhere else on the map.
+	const auto near_screen = [&fb](const Sprite* sprite) {
+		constexpr int margin = 64;
+		const Rect bounds(
+			sprite->GetX() - sprite->GetOx() + sprite->GetRenderOx() - margin,
+			sprite->GetY() - sprite->GetOy() + sprite->GetRenderOy() - margin,
+			sprite->GetWidth() + 2 * margin,
+			sprite->GetHeight() + 2 * margin);
+		return !bounds.IsOutOfBounds(fb.screen_width, fb.screen_height);
+	};
+
 	// Helper lambda to capture sprite state
 	auto capture_sprite = [&](const Sprite_Character* sprite, const Game_Character* character) {
 		if (!sprite || !sprite->IsVisible() || !character->IsVisible()) return;
+		if (!near_screen(sprite)) return;
 
 		FrameBufferSprite fbs;
 		fbs.x = sprite->GetX();
@@ -428,7 +525,8 @@ FrameBuffer CaptureFrameBuffer(
 		if (mp_char && mp_char->sprite && mp_char->sprite->IsVisible()) {
 			capture_sprite(mp_char->sprite.get(), mp_char.get());
 			// Also capture nametag if it should be displayed (matching MultiplayerCharacter::Update logic)
-			if (Settings::drawOtherNametags && mp_char->nametag_sprite && mp_char->IsConfirmed() && mp_char->IsVisible() && !mp_char->GetNametag().empty()) {
+			if (Settings::drawOtherNametags && mp_char->nametag_sprite && mp_char->IsConfirmed() && mp_char->IsVisible() && !mp_char->GetNametag().empty()
+					&& near_screen(mp_char->nametag_sprite.get())) {
 				FrameBufferSprite fbs;
 				auto* spr = mp_char->nametag_sprite.get();
 				fbs.x = spr->GetX();
@@ -477,6 +575,10 @@ bool DrawFrameFromBuffer(const std::vector<uint8_t>& buffer, Bitmap& dst) {
 }
 
 bool DrawFrameFromBuffer(const FrameBuffer& buffer, Bitmap& dst) {
+	if (!buffer.valid) {
+		Output::Debug("[FrameCapture] Not drawing a frame buffer that was rejected: {}", buffer.error);
+		return false;
+	}
 	buffer.DrawToBitmap(dst);
 	return true;
 }
@@ -535,13 +637,13 @@ std::string TestFrameCaptureSerializeDeserializeRender() {
 	}
 
 	FrameBuffer fb = FrameBuffer::Deserialize(buffer);
-	if (fb.sprites.empty() && fb.map_data_down.empty() && fb.map_data_up.empty() && fb.panorama.bitmap_name.empty()) {
-		Output::Warning("[FrameCaptureTest] Deserialized frame buffer appears empty");
+	if (!fb.valid) {
+		Output::Warning("[FrameCaptureTest] Deserialized frame buffer was rejected: {}", fb.error);
 		return {};
 	}
 
-	// Use actual screen dimensions (default 320x240) so tilemap rendering works correctly
-	Bitmap dst(Player::screen_width, Player::screen_height, true);
+	// The frame is drawn with the screen size it was taken with
+	Bitmap dst(fb.screen_width, fb.screen_height, true);
 	if (!DrawFrameFromBuffer(fb, dst)) {
 		Output::Warning("[FrameCaptureTest] DrawFrameFromBuffer failed");
 		return {};
@@ -614,8 +716,9 @@ std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer) {
 		return {};
 	}
 	FrameBuffer fb = FrameBuffer::Deserialize(buffer);
-	if (fb.sprites.empty() && fb.map_data_down.empty() && fb.map_data_up.empty() && fb.panorama.bitmap_name.empty()) {
-		Output::Warning("[FrameCapture] Deserialized frame buffer appears empty");
+	if (!fb.valid) {
+		// The buffer can come from any player: this is not worth a message on the screen
+		Output::Debug("[FrameCapture] Frame buffer rejected: {}", fb.error);
 		return {};
 	}
 
@@ -636,8 +739,8 @@ std::string RenderFrameBufferFromBinary(const std::vector<uint8_t>& buffer) {
 		}
 	}
 
-	// Use actual screen dimensions (default 320x240) so tilemap rendering works correctly
-	Bitmap dst(Player::screen_width, Player::screen_height, true);
+	// The frame is drawn with the screen size it was taken with
+	Bitmap dst(fb.screen_width, fb.screen_height, true);
 	if (!DrawFrameFromBuffer(fb, dst)) {
 		Output::Warning("[FrameCapture] DrawFrameFromBuffer failed");
 		return {};

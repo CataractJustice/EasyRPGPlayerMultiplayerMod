@@ -151,6 +151,7 @@ add_library(${PROJECT_NAME} OBJECT
 	src/frame.cpp
 	src/frame.h
 	src/frame_buffer.cpp
+	src/frame_buffer_draw.cpp
 	src/frame_buffer.h
 	src/frame_capture.cpp
 	src/frame_capture.h
