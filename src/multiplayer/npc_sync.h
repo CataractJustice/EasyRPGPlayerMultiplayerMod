@@ -76,4 +76,6 @@ namespace NpcSync {
 	void updateOcclusion();
 
 	bool hasSentZPacket(uint16_t eventId);
+
+	void sendAllEventsLayers();
 }

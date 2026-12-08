@@ -7,6 +7,7 @@
 #include "packets/systempacket.h"
 #include "packets/connectionnotification.h"
 #include "packets/chatmsgpacket.h"
+#include "packets/spritepacket.h"
 #include "init.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -75,18 +76,20 @@ void sendAllSettings()
 		Main_Data::game_player->GetFacing(), 
 		Main_Data::game_player->GetFacing()
 	);
-	sendMessage((unsigned char*)&positionPacket, sizeof(positionPacket));
+	sendPacket(positionPacket);
 	OMoveSpeedPacket speedPacket(Main_Data::game_player->GetMoveSpeed());
-	sendMessage((unsigned char*)&speedPacket, sizeof(speedPacket));
+	sendPacket(speedPacket);
 	OSystemPacket systemPacket(std::string(Main_Data::game_system->GetSystemName()));
-	sendMessage((unsigned char*)&systemPacket, sizeof(systemPacket));
+	sendPacket(systemPacket);
+	OSpritePacket spritePacket(Main_Data::game_player->GetSpriteName(), Main_Data::game_player->GetSpriteIndex());
+	sendPacket(spritePacket);
 	NpcSync::requestAllEventControl();
 }
 
 void sendConnectionNotification()
 {
 	OConnectionNotificationPacket connectNotifPacket;
-	sendMessage((unsigned char*)&connectNotifPacket, sizeof(connectNotifPacket));
+	sendPacket(connectNotifPacket);
 }
 
 bool getShouldDisplayOwnNametag()

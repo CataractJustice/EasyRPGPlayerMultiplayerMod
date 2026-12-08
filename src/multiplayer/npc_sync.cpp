@@ -23,7 +23,6 @@
 namespace NpcSync {
 
 	std::unordered_set<uint16_t> registeredEvents;
-	std::unordered_set<uint16_t> eventsThatSentZPacket;
 	std::unordered_set<uint16_t> controlledEvents;
 	std::unordered_map<uint16_t, int> currentMoveTypes;
 	std::unordered_map<uint16_t, std::unordered_set<uint64_t>> eventsPlayersToMoveAwayFrom; 
@@ -31,6 +30,7 @@ namespace NpcSync {
 	std::unordered_map<uint16_t, std::pair<int16_t, int16_t>> eventPositions;
 	// Event layers per player: playerId -> (eventId -> layer)
 	std::unordered_map<uint64_t, std::unordered_map<uint16_t, uint8_t>> eventLayers;
+	std::unordered_map<uint16_t, uint8_t> clientSavedEventLayers;
 
 	void update() 
 	{
@@ -89,7 +89,7 @@ namespace NpcSync {
 		eventsPlayersToMoveAwayFrom.clear();
 		eventsPlayersToMoveTowards.clear();
 		eventLayers.clear();
-		eventsThatSentZPacket.clear();
+		clientSavedEventLayers.clear();
 	}
 
 	void setEventMoveType(uint16_t eventId, int moveType) 
@@ -260,7 +260,7 @@ namespace NpcSync {
 	{
 		OEventZChangePacket packet(eventId, layer);
 		sendMessage((unsigned char*)&packet, sizeof(packet));
-		eventsThatSentZPacket.emplace(eventId);
+		clientSavedEventLayers[eventId] = layer;
 	}
 
 	std::optional<uint8_t> getEventLayer(uint64_t playerId, uint16_t eventId)
@@ -403,6 +403,14 @@ namespace NpcSync {
 
 	bool hasSentZPacket(uint16_t eventId) 
 	{
-		return eventsThatSentZPacket.find(eventId) != eventsThatSentZPacket.cend();
+		return clientSavedEventLayers.find(eventId) != clientSavedEventLayers.cend();
+	}
+
+	void sendAllEventsLayers() 
+	{
+		for(auto[event, layer] : clientSavedEventLayers) 
+		{
+			sendEventZChange(event, layer);
+		}
 	}
 }
