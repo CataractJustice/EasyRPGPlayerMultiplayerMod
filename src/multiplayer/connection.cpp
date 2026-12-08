@@ -513,9 +513,6 @@ void onMessage(unsigned char* data, unsigned int byteLength)
 		if(!ReadRoomPacket(data, byteLength, info)) return;
 		// Someone leaving the room we already left: nobody to remove here
 		if(IsForOtherRoom(info)) return;
-		if (MultiplayerCharacter::GetPlayer(info.accountId)) {
-			ShowConnectionInfo(info.accountId, false);
-		}
 		MultiplayerCharacter::RemovePlayer(info.accountId);
 	}
 	break;
