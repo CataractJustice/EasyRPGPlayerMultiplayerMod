@@ -18,6 +18,7 @@
 #include "packets/systempacket.h"
 #include "packets/actorinfopacket.h"
 #include "packets/nametagpacket.h"
+#include "packets/battleanimpacket.h"
 #include "packets/connectionnotification.h"
 #include "packets/npcsync/eventownershipreleasepacket.h"
 #include "packets/npcsync/eventwalktowardspacket.h"
@@ -237,6 +238,17 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		IFlashPacket flash;
 		memcpy(&flash, packetData, sizeof(IFlashPacket));
 		dataOwnerCharacter->SetFlash(flash.r, flash.g, flash.b, flash.power, flash.frames);
+	}
+	break;
+
+	case DataPacketSlot::pbattleanim:
+	if(dataOwnerCharacter.get())
+	{
+		if(sizeof(IBattleAnimPacket) != byteLength)
+			return;
+		IBattleAnimPacket battleAnim;
+		memcpy(&battleAnim, packetData, sizeof(IBattleAnimPacket));
+		dataOwnerCharacter->ShowBattleAnimation(battleAnim.animationId, battleAnim.global != 0, battleAnim.startFrame);
 	}
 	break;
 

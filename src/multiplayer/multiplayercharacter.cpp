@@ -16,10 +16,51 @@
 #include "multiplayerstate.h"
 #include "nametagscache.h"
 #include "tilemap_layer.h"
+#include <lcf/data.h>
+#include <lcf/reader_util.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
 #define MOVE_QUEUE_CAPACITY 8
+
+namespace {
+class MultiplayerBattleAnimationMap : public BattleAnimationMap {
+public:
+	MultiplayerBattleAnimationMap(const lcf::rpg::Animation& anim, MultiplayerCharacter& target, bool global)
+		: BattleAnimationMap(anim, target, global), mp_target(&target) {}
+
+	void Draw(Bitmap& dst) override {
+		if (!mp_target->IsConfirmed() || !mp_target->IsVisible()) {
+			return;
+		}
+		BattleAnimationMap::Draw(dst);
+	}
+
+protected:
+	void ProcessAnimationTiming(const lcf::rpg::AnimationTiming& timing) override {
+		mp_target->PlaySound(timing.se);
+		if (IsOnlySound()) {
+			return;
+		}
+		ProcessAnimationFlash(timing);
+	}
+
+	void UpdateScreenFlash() override {
+		// Do not flash the local player's screen for another player's animation.
+	}
+
+	void UpdateTargetFlash() override {
+		int r, g, b, p;
+		UpdateFlashGeneric(target_flash_timing, r, g, b, p);
+		if (r > 0 || g > 0 || b > 0 || p > 0) {
+			FlashTargets(r, g, b, p);
+		}
+	}
+
+private:
+	MultiplayerCharacter* mp_target;
+};
+}
 
 void MultiplayerCharacter::MultiplayerMove(const IPositionPacket& packet) 
 {
@@ -155,13 +196,33 @@ void MultiplayerCharacter::Update()
 		  it->get()->Update();
 		  if (it->get()->GetShouldBeDestroyed()) {
 			auto old_list = &DrawableMgr::GetLocalList();
-			DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+			if (scene_map) {
+				DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+			}
 				it = text_bubbles.erase(it);
-			DrawableMgr::SetLocalList(old_list);
+			if (scene_map) {
+				DrawableMgr::SetLocalList(old_list);
+			}
 		  } else {
 				++it;
 		  }
 	 }
+
+	for (auto it = battle_animations.begin(); it != battle_animations.end(); ) {
+		(*it)->Update();
+		if ((*it)->IsDone()) {
+			auto old_list = &DrawableMgr::GetLocalList();
+			if (scene_map) {
+				DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+			}
+			it = battle_animations.erase(it);
+			if (scene_map) {
+				DrawableMgr::SetLocalList(old_list);
+			}
+		} else {
+			++it;
+		}
+	}
 }
 
 void MultiplayerCharacter::UpdateNextMovementAction() {};
@@ -230,6 +291,8 @@ MultiplayerCharacter::~MultiplayerCharacter()
 	}
 	sprite.reset();
 	nametag_sprite.reset();
+	battle_animations.clear();
+	text_bubbles.clear();
 	for (int i = 0; i < ACTOR_SLOTS; i++) 
 	{
 		delete actors[i];
@@ -429,6 +492,32 @@ void MultiplayerCharacter::CreateMessageBubble(const std::string text)
 	if (scene_map) {
 		DrawableMgr::SetLocalList(old_list);
 	}
+}
+
+void MultiplayerCharacter::ShowBattleAnimation(int animation_id, bool global, int start_frame)
+{
+	(void)global;
+	const lcf::rpg::Animation* anim = lcf::ReaderUtil::GetElement(lcf::Data::animations, animation_id);
+	if (!anim) {
+		Output::Warning("MultiplayerCharacter::ShowBattleAnimation: Invalid battle animation ID {}", animation_id);
+		return;
+	}
+
+	auto scene_map = Scene::Find(Scene::SceneType::Map);
+	if (!scene_map) {
+		return;
+	}
+
+	auto old_list = &DrawableMgr::GetLocalList();
+	DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+	auto instance = std::make_unique<MultiplayerBattleAnimationMap>(*anim, *this, false);
+	if (start_frame > 0) {
+		instance->SetFrame(start_frame);
+	}
+	if (!instance->IsDone()) {
+		battle_animations.push_back(std::move(instance));
+	}
+	DrawableMgr::SetLocalList(old_list);
 }
 
 void MultiplayerCharacter::OnMapDispose() 

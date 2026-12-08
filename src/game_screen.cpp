@@ -35,6 +35,10 @@
 #include "flash.h"
 #include "shake.h"
 #include "rand.h"
+#include "main_data.h"
+#include "game_player.h"
+#include "multiplayer/connection.h"
+#include "multiplayer/packets/battleanimpacket.h"
 
 Game_Screen::Game_Screen()
 {
@@ -381,6 +385,14 @@ int Game_Screen::ShowBattleAnimation(int animation_id, int target_id, bool globa
 
 	if (start_frame) {
 		animation->SetFrame(start_frame);
+	}
+
+	if (chara == Main_Data::game_player.get()) {
+		sendPacket(OBattleAnimPacket(
+			static_cast<unsigned short>(animation_id),
+			global,
+			static_cast<unsigned short>(start_frame)
+		));
 	}
 
 	return animation->GetFrames();

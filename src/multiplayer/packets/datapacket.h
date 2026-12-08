@@ -75,6 +75,7 @@ struct DataPacketSlot
 		visibilitymask,
 		eventzchange, //Broadcast that an event crossed the below/above layer boundary (either way) at least once.
 		cover, //Whether something is drawn over the player where they stand, in their game (1 byte).
+		pbattleanim, //Battle animation played above the player character.
 		lastSlot //
 	};
 };

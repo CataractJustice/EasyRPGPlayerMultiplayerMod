@@ -3,6 +3,7 @@
 #include "game_party.h"
 #include "sprite.h"
 #include "sprite_character.h"
+#include "battle_animation.h"
 #include "packets/actorinfopacket.h"
 #include "async_handler.h"
 #include <map>
@@ -25,6 +26,7 @@ private:
 	int flashR, flashG, flashB, flashP, flashT;
 	Game_Actor* actors[ACTOR_SLOTS];
     std::vector<std::unique_ptr<TextBubble>> text_bubbles;
+	std::vector<std::unique_ptr<BattleAnimationMap>> battle_animations;
 
 	FileRequestBinding system_request_id;
 
@@ -99,6 +101,7 @@ public:
 
 	static void OnMapDispose();
 	void CreateMessageBubble(const std::string text);
+	void ShowBattleAnimation(int animation_id, bool global, int start_frame = 0);
 	static int GetPlayerCount();
 	int GetMoveSpeed() const override;
 };
