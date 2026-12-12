@@ -32,6 +32,7 @@
 #include "utils.h"
 
 #include "multiplayer/npc_sync.h"
+#include "multiplayer/customframes.h"
 
 class Sprite_Character;
 
@@ -308,6 +309,14 @@ public:
 	 * @param frame new anim_frame
 	 */
 	void SetAnimFrame(int frame);
+
+	/**
+	 * Multiplayer: custom frames, drawn instead of the sprite sheet and index
+	 * while active. Not part of the save data.
+	 */
+	const CustomFrameSet& GetCustomFrames() const;
+	bool SetCustomFrames(const std::string& sheet, const std::vector<CustomFrame>& frames);
+	void ClearCustomFrames();
 
 	/**
 	 * @return true if animation is paused.
@@ -964,12 +973,14 @@ protected:
 	void IncAnimCount();
 	void IncAnimFrame();
 	void UpdateFlash();
+	CustomFrameSet& GetCustomFramesMutable();
 	bool BeginMoveRouteJump(int32_t& current_index, const lcf::rpg::MoveRoute& current_route);
 
 	lcf::rpg::SaveMapEventBase* data();
 	const lcf::rpg::SaveMapEventBase* data() const;
 
 	int original_move_frequency = 2;
+	CustomFrameSet custom_frames;
 	// contains if any movement (<= step_forward) of a forced move route was successful
 
 	Type _type = {};

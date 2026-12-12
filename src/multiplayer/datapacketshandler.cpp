@@ -10,6 +10,7 @@
 #include "packets/jumppacket.h"
 #include "packets/soundpacket.h"
 #include "packets/spritebitmappacket.h"
+#include "packets/customframespacket.h"
 #include "packets/chatmsgpacket.h"
 #include "packets/hidespritepacket.h"
 #include "packets/transparencypacket.h"
@@ -156,6 +157,20 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		memcpy(&sprite, packetData, sizeof(ISpritePacket));
 		sprite.sheetname[max_sprite_packet_sheet_name_length - 1] = 0;
 		dataOwnerCharacter->SetSpriteGraphic(std::string(sprite.sheetname), sprite.index);
+	}
+	break;
+	case DataPacketSlot::customframes:
+	if(dataOwnerCharacter.get())
+	{
+		std::string sheet;
+		std::vector<CustomFrame> frames;
+		// Wrong size or unusable frames: ignore the whole packet
+		if(!ParseCustomFramesPacket(packetData, byteLength, sheet, frames))
+			return;
+		if(frames.empty())
+			dataOwnerCharacter->ClearCustomFrames();
+		else
+			dataOwnerCharacter->SetCustomFrames(sheet, frames);
 	}
 	break;
 	case DataPacketSlot::sound:

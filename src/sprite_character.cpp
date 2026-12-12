@@ -109,7 +109,9 @@ void Sprite_Character::Draw(Bitmap &dst) {
 		return;
 	}
 
-	if (UsesCharset()) {
+	if (custom_mode) {
+		ApplyCustomFrame();
+	} else if (UsesCharset()) {
 		int row = character->GetFacing();
 		auto frame = character->GetAnimFrame();
 		if (frame >= lcf::rpg::EventPage::Frame_middle2) frame = lcf::rpg::EventPage::Frame_middle;
@@ -192,7 +194,9 @@ bool Sprite_Character::ComputeScreenGeometry(Rect& out_src_rect, Rect& out_scree
 	}
 
 	Rect frame_rect;
-	if (UsesCharset()) {
+	if (custom_mode) {
+		frame_rect = GetCustomFrameRect();
+	} else if (UsesCharset()) {
 		int row = character->GetFacing();
 		auto frame = character->GetAnimFrame();
 		if (frame >= lcf::rpg::EventPage::Frame_middle2) {
@@ -569,14 +573,21 @@ bool Sprite_Character::SyncGraphicIfNeeded() {
 	if (!character) {
 		return false;
 	}
+	// Multiplayer: custom frames name their own sheet
+	const CustomFrameSet& custom = character->GetCustomFrames();
+	const bool use_custom = custom.Active();
+	const std::string& wanted_name = use_custom ? custom.sheet : character->GetSpriteName();
+	const int wanted_version = use_custom ? custom.version : 0;
 	if (tile_id != character->GetTileId() ||
-		character_name != character->GetSpriteName() ||
+		character_name != wanted_name ||
 		character_index != character->GetSpriteIndex() ||
+		custom_version != wanted_version ||
 		refresh_bitmap
 	) {
 		tile_id = character->GetTileId();
-		character_name = character->GetSpriteName();
+		character_name = wanted_name;
 		character_index = character->GetSpriteIndex();
+		custom_version = wanted_version;
 		refresh_bitmap = false;
 
 		if (UsesCharset()) {
@@ -681,8 +692,51 @@ Rect Sprite_Character::GetCharacterRect(std::string_view name, int index, const 
 	return rect;
 }
 
+Rect Sprite_Character::GetCustomFrameRect() const {
+	if (custom_frame_list.empty()) {
+		return {};
+	}
+	int index = character ? character->GetCustomFrames().cursor : 0;
+	index = std::abs(index) % static_cast<int>(custom_frame_list.size());
+	const CustomFrame& frame = custom_frame_list[index];
+	return { frame.col * custom_cell_width, frame.row * custom_cell_height, custom_cell_width, custom_cell_height };
+}
+
+void Sprite_Character::ApplyCustomFrame() {
+	const Rect rect = GetCustomFrameRect();
+	SetSrcRect(rect);
+	// Same anchor as a normal character: bottom center of the frame
+	SetOx(rect.width / 2);
+	SetOy(rect.height);
+}
+
 void Sprite_Character::OnCharSpriteReady(FileRequestResult*) {
 	SetBitmap(Cache::Charset(character_name));
+
+	custom_mode = false;
+	custom_frame_list.clear();
+	if (character) {
+		const CustomFrameSet& custom = character->GetCustomFrames();
+		if (custom.Active() && custom.version == custom_version && custom.sheet == character_name) {
+			custom_cell_width = GetBitmap()->GetWidth() / CustomFrameSet::kColumns;
+			custom_cell_height = GetBitmap()->GetHeight() / CustomFrameSet::kRows;
+			// A sheet too small for the grid is drawn as usual
+			if (custom_cell_width > 0 && custom_cell_height > 0) {
+				custom_mode = true;
+				custom_frame_list = custom.frames;
+			}
+		}
+	}
+	if (custom_mode) {
+		// The frame is a cell of the whole sheet
+		SetSpriteRect(GetBitmap()->GetRect());
+		chara_width = custom_cell_width;
+		chara_height = custom_cell_height;
+		ApplyCustomFrame();
+		Update();
+		return;
+	}
+
 	auto rect = GetCharacterRect(character_name, character_index, GetBitmap()->GetRect());
 	chara_width = rect.width / 3;
 	chara_height = rect.height / 4;

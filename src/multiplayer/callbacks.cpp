@@ -132,6 +132,12 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("setShowOwnNametag", &setShowOwnNametag);
 	emscripten::function("setOwnSprite", &setCustomSprite);
 	emscripten::function("unsetOwnSprite", &restoreRealSprite);
+	emscripten::function("setOwnCustomFrames", &setOwnCustomFrames);
+	emscripten::function("clearOwnCustomFrames", &clearOwnCustomFrames);
+	emscripten::function("setOwnSpriteOverrides", &setOwnSpriteOverrides);
+	emscripten::function("getOwnGameSprite", &getOwnGameSprite);
+	emscripten::function("getOwnGameSprites", &getOwnGameSprites);
+	emscripten::function("clearOwnGameSprites", &clearOwnGameSprites);
 	emscripten::function("getMapPlayerCount", &getMapPlayerCount);
 	emscripten::function("getMapPlayerList", &getMapPlayerList);
 	emscripten::function("setUserNametagById", &setUserNametagById);
