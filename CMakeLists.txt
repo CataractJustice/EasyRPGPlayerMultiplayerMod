@@ -507,6 +507,10 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/spritebitmappacket.h
 	src/multiplayer/packets/spritepacket.cpp
 	src/multiplayer/packets/spritepacket.h
+	src/multiplayer/packets/customframespacket.cpp
+	src/multiplayer/packets/customframespacket.h
+	src/multiplayer/customframes.h
+	src/multiplayer/spriteoverrides.h
 	src/multiplayer/packets/movespeedpacket.cpp
 	src/multiplayer/packets/basepacket.h
 	src/multiplayer/packets/mappacket.h

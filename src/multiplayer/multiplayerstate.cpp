@@ -8,6 +8,9 @@
 #include "packets/connectionnotification.h"
 #include "packets/chatmsgpacket.h"
 #include "packets/spritepacket.h"
+#include "packets/customframespacket.h"
+#include <charconv>
+#include <vector>
 #include "init.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -32,6 +35,18 @@ std::string customSpriteSheet = "";
 int customSpriteIndex = -1;
 std::string realSpriteSheet = "";
 int realSpriteIndex = -1;
+
+CustomFrameSet ownCustomFrames;
+
+SpriteOverrideSet ownSpriteOverrides;
+// What the game set as the player's sprite, before overrides; -1 until it sets one
+std::string gameSpriteSheet = "";
+int gameSpriteIndex = -1;
+// Set while a sprite is chosen on purpose (picker), which is not touched by overrides
+bool explicitSpriteChange = false;
+// The latest sprites the game gave the player. The overrides window lists them so the
+// player can see which sprites the game uses.
+RecentSpriteList seenGameSprites;
 
 std::unique_ptr<Sprite> own_nametag_sprite;
 Nametags::Fade own_nametag_fade;
@@ -83,6 +98,11 @@ void sendAllSettings()
 	sendPacket(systemPacket);
 	OSpritePacket spritePacket(Main_Data::game_player->GetSpriteName(), Main_Data::game_player->GetSpriteIndex());
 	sendPacket(spritePacket);
+	if(ownCustomFrames.Active())
+	{
+		OCustomFramesPacket framesPacket(ownCustomFrames.sheet, ownCustomFrames.frames);
+		sendMessage((unsigned char*)&framesPacket, framesPacket.ByteLength());
+	}
 	NpcSync::requestAllEventControl();
 }
 
@@ -167,14 +187,129 @@ void setCustomSprite(const std::string& sheet, int index)
 {
 	if(!hasCustomSprite())
 	{
-		storeRealSprite(Main_Data::game_player->GetSpriteName(), Main_Data::game_player->GetSpriteIndex());
+		if(gameSpriteIndex >= 0)
+			storeRealSprite(gameSpriteSheet, gameSpriteIndex);
+		else
+			storeRealSprite(Main_Data::game_player->GetSpriteName(), Main_Data::game_player->GetSpriteIndex());
 	}
 	customSpriteSheet = "";
 	customSpriteIndex = -1;
+	explicitSpriteChange = true;
 	Main_Data::game_player->SetSpriteGraphic(sheet, index);
+	explicitSpriteChange = false;
 	customSpriteSheet = sheet;
 	customSpriteIndex = index;
 }
+size_t setOwnSpriteOverrides(const std::string& spec)
+{
+	const size_t kept = ownSpriteOverrides.Parse(spec);
+	// Show the change right away: the sprite is set again, now through the new rules
+	if(Main_Data::game_player && !hasCustomSprite() && gameSpriteIndex >= 0)
+	{
+		Main_Data::game_player->SetSpriteGraphic(gameSpriteSheet, gameSpriteIndex);
+	}
+	return kept;
+}
+
+void rememberGameSprite(const std::string& sheet, int index)
+{
+	if(explicitSpriteChange)
+		return;
+	gameSpriteSheet = sheet;
+	gameSpriteIndex = index;
+	seenGameSprites.Remember(sheet, index);
+}
+
+bool applySpriteOverride(std::string& sheet, int& index)
+{
+	if(explicitSpriteChange)
+		return false;
+	return ownSpriteOverrides.Resolve(sheet, index);
+}
+
+std::string getOwnGameSprite()
+{
+	if(gameSpriteIndex < 0)
+		return "";
+	return gameSpriteSheet + "\t" + std::to_string(gameSpriteIndex);
+}
+
+std::string getOwnGameSprites()
+{
+	return seenGameSprites.ToText();
+}
+
+void clearOwnGameSprites()
+{
+	seenGameSprites.Clear();
+}
+
+CustomFrameSet& getOwnCustomFrames()
+{
+	return ownCustomFrames;
+}
+
+namespace
+{
+	// "col,row;col,row" -> frames. Anything else is refused as a whole.
+	bool parseCustomFrameSpec(const std::string& spec, std::vector<CustomFrame>& frames)
+	{
+		const char* cursor = spec.data();
+		const char* end = spec.data() + spec.size();
+		while(cursor < end)
+		{
+			int values[2];
+			for(int i = 0; i < 2; i++)
+			{
+				const auto result = std::from_chars(cursor, end, values[i]);
+				if(result.ec != std::errc{})
+					return false;
+				cursor = result.ptr;
+				const char expected = i < 1 ? ',' : ';';
+				if(cursor < end && *cursor == expected)
+					cursor++;
+				else if(!(i == 1 && cursor == end))
+					return false;
+			}
+			if(frames.size() >= CustomFrameSet::kMaxFrames)
+				return false;
+			CustomFrame frame;
+			frame.col = values[0];
+			frame.row = values[1];
+			frames.push_back(frame);
+		}
+		return !frames.empty();
+	}
+}
+
+bool setOwnCustomFrames(const std::string& sheet, const std::string& spec)
+{
+	if(sheet.empty() || sheet.length() >= max_custom_frames_sheet_name_length)
+		return false;
+	std::vector<CustomFrame> frames;
+	if(!parseCustomFrameSpec(spec, frames))
+		return false;
+	// The same frames again: the other players already have them (and get them again with
+	// the rest of the state when the connection is made anew), so nothing is sent
+	const bool unchanged = ownCustomFrames.Active() && ownCustomFrames.sheet == sheet && ownCustomFrames.frames == frames;
+	if(!ownCustomFrames.Set(sheet, frames))
+		return false;
+	if(unchanged)
+		return true;
+	OCustomFramesPacket packet(sheet, frames);
+	sendMessage((unsigned char*)&packet, packet.ByteLength());
+	return true;
+}
+
+void clearOwnCustomFrames()
+{
+	if(!ownCustomFrames.Active())
+		return;
+	ownCustomFrames.Clear();
+	OCustomFramesPacket packet("", {});
+	sendMessage((unsigned char*)&packet, packet.ByteLength());
+}
+
 void restoreRealSprite()
 {
 	customSpriteSheet = "";

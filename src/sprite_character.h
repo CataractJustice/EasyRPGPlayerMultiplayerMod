@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 #include "async_handler.h"
+#include "multiplayer/customframes.h"
 
 class Game_Character;
 class FileRequestAsync;
@@ -114,6 +115,18 @@ private:
 
 	int chara_width;
 	int chara_height;
+
+	// Multiplayer: custom frames (see multiplayer/customframes.h). The sprite
+	// keeps the set its bitmap was loaded for, so a change made by the character
+	// never mixes with a bitmap that is still loading. A frame is a cell of the
+	// 12 x 8 charset grid, its size comes from the loaded sheet.
+	int custom_version = 0;
+	bool custom_mode = false;
+	std::vector<CustomFrame> custom_frame_list;
+	int custom_cell_width = 0;
+	int custom_cell_height = 0;
+	Rect GetCustomFrameRect() const;
+	void ApplyCustomFrame();
 
 	/** Returns true for charset sprites; false for tiles. */
 	bool UsesCharset() const;

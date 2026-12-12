@@ -285,8 +285,29 @@ void Game_Character::UpdateMovement(int amount) {
 	SetStopCount(0);
 }
 
+CustomFrameSet& Game_Character::GetCustomFramesMutable() {
+	return GetType() == Player ? getOwnCustomFrames() : custom_frames;
+}
+
+const CustomFrameSet& Game_Character::GetCustomFrames() const {
+	return GetType() == Player ? getOwnCustomFrames() : custom_frames;
+}
+
+bool Game_Character::SetCustomFrames(const std::string& sheet, const std::vector<CustomFrame>& frames) {
+	return GetCustomFramesMutable().Set(sheet, frames);
+}
+
+void Game_Character::ClearCustomFrames() {
+	GetCustomFramesMutable().Clear();
+}
+
 void Game_Character::UpdateAnimation() {
 	const auto speed = Utils::Clamp(GetMoveSpeed(), 1, 6);
+
+	CustomFrameSet& custom = GetCustomFramesMutable();
+	if (custom.Active()) {
+		custom.Update(IsStopping(), IsContinuous(), GetContinuousAnimFrames(speed));
+	}
 
 	if (IsSpinning()) {
 		const auto limit = GetSpinAnimFrames(speed);
@@ -1385,6 +1406,14 @@ void Game_Character::SetMoveSpeed(int speed) {
 }
 
 void Game_Character::SetSpriteGraphic(std::string sprite_name, int index) {
+	if(GetType() == Player)
+	{
+		// Sprite overrides: what the game set is remembered (the overrides window lists it),
+		// and the player gets the replacement, unless a sprite was chosen on purpose
+		rememberGameSprite(sprite_name, index);
+		if(!hasCustomSprite())
+			applySpriteOverride(sprite_name, index);
+	}
 	if(data()->sprite_id != index || data()->sprite_name != sprite_name) 
 	{
 		if(GetType() == Player) 
