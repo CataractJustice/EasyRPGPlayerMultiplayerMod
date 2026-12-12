@@ -5,8 +5,10 @@
 
 struct BitmapFontGlyph {
 	uint16_t code;
-	bool is_full;
+	size_t kerning;
 	uint16_t data[12];
+	bool fineKerning = false;
+	bool fullHeight = true;
 };
 
 constexpr bool operator<(const BitmapFontGlyph& lhs, uint32_t const code) {

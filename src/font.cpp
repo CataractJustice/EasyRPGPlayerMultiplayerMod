@@ -138,7 +138,7 @@ namespace {
 	}
 
 	struct BitmapFont final : public Font {
-		enum { HEIGHT = 12, FULL_WIDTH = HEIGHT, HALF_WIDTH = FULL_WIDTH / 2 };
+		enum { FULL_HEIGHT = 12, HALF_HEIGHT = 9, FULL_WIDTH = FULL_HEIGHT, HALF_WIDTH = FULL_WIDTH / 2 };
 
 		using function_type = BitmapFontGlyph const*(*)(char32_t);
 
@@ -148,6 +148,7 @@ namespace {
 		GlyphRet vRender(char32_t glyph) const override;
 
 	private:
+		size_t getGlyphKerning(BitmapFontGlyph const* glyph) const;
 		function_type func;
 		mutable BitmapRef glyph_bm;
 	}; // class BitmapFont
@@ -283,28 +284,40 @@ namespace {
 } // anonymous namespace
 
 BitmapFont::BitmapFont(std::string_view name, function_type func)
-	: Font(name, HEIGHT, false, false), func(func)
+	: Font(name, FULL_HEIGHT, false, false), func(func)
 {}
+
+size_t BitmapFont::getGlyphKerning(BitmapFontGlyph const* glyph) const {
+	if(glyph->fineKerning) {
+		// if glyph has fine-tuned kerning enabled, this value holds the width of the glyph plus its right side margin.
+		return glyph->kerning;
+	} else {
+		// else, it holds 0 for HALF_WIDTH and 1 for FULL_WIDTH.
+		return glyph->kerning? FULL_WIDTH : HALF_WIDTH;
+	}
+}
 
 Rect BitmapFont::vGetSize(char32_t glyph) const {
 	auto bm_glyph = func(glyph);
-	size_t units = bm_glyph->is_full ? 2 : 1;
-	return {0, 0, static_cast<int>(units * HALF_WIDTH), HEIGHT};
+	size_t units = getGlyphKerning(bm_glyph);
+	size_t height = bm_glyph->fullHeight ? FULL_HEIGHT : HALF_HEIGHT;
+	return Rect(0, 0, units, height);
 }
 
 Font::GlyphRet BitmapFont::vRender(char32_t glyph) const {
 	std::vector<Font::GlyphRet> glyphs;
 
 	if (EP_UNLIKELY(!glyph_bm)) {
-		glyph_bm = Bitmap::Create(nullptr, FULL_WIDTH, HEIGHT, 0, DynamicFormat(8, 8, 0, 8, 0, 8, 0, 8, 0, PF::Alpha));
+		glyph_bm = Bitmap::Create(nullptr, FULL_WIDTH, FULL_HEIGHT, 0, DynamicFormat(8, 8, 0, 8, 0, 8, 0, 8, 0, PF::Alpha));
 	}
 	auto bm_glyph = func(glyph);
-	auto width = bm_glyph->is_full ? FULL_WIDTH : HALF_WIDTH;
+	int width = getGlyphKerning(bm_glyph);
+	auto height = bm_glyph->fullHeight? FULL_HEIGHT : HALF_HEIGHT;
 
 	glyph_bm->Clear();
 	uint8_t* data = reinterpret_cast<uint8_t*>(glyph_bm->pixels());
 	int pitch = glyph_bm->pitch();
-	for (size_t y_ = 0; y_ < HEIGHT; ++y_)
+	for (size_t y_ = 0; y_ < height; ++y_)
 		for (size_t x_ = 0; x_ < width; ++x_)
 			data[y_ * pitch + x_] = (bm_glyph->data[y_] & (0x1 << x_)) ? 255 : 0;
 

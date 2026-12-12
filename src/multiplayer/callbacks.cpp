@@ -126,6 +126,16 @@ void stopTrackingPlayer(const std::string& userId64)
 	trackerRenderer->Untrack(userId);
 }
 
+void setPlayerFacing(int facing) 
+{
+	Main_Data::game_player->SetFacing(facing);
+}
+
+int getPlayerFacing() 
+{
+	return Main_Data::game_player->GetFacing();
+}
+
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
@@ -146,5 +156,7 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
 	emscripten::function("startTrackingPlayer", &startTrackingPlayer);
 	emscripten::function("stopTrackingPlayer", &stopTrackingPlayer);
+	emscripten::function("setPlayerFacing", &setPlayerFacing);
+	emscripten::function("getPlayerFacing", &getPlayerFacing);
 }
 #endif
