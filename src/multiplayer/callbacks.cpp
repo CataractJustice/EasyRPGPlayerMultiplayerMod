@@ -9,6 +9,7 @@
 #include "multiplayercharacter.h"
 #include "output.h"
 #include "main_data.h"
+#include "game_player.h"
 #include "game_system.h"
 #include "nametagscache.h"
 #include "chat_integrated.h"
@@ -112,6 +113,29 @@ std::string getSystemGraphicName()
 	return std::string(Main_Data::game_system->GetSystemName());
 }
 
+// Which way the local player looks: 0 up, 1 right, 2 down, 3 left.
+// The web chat commands /look and /spin use this pair. Game_Character::SetFacing
+// already tells the other players about the change.
+// Returns undefined while the game is not running yet, so the page can say it is not ready.
+emscripten::val getPlayerFacing()
+{
+	if (!Main_Data::game_player)
+	{
+		return emscripten::val::undefined();
+	}
+	return emscripten::val(Main_Data::game_player->GetFacing());
+}
+
+void setPlayerFacing(int facing)
+{
+	// Anything but the four directions would make the sprite lookup read outside its sheet.
+	if (!Main_Data::game_player || facing < 0 || facing > 3)
+	{
+		return;
+	}
+	Main_Data::game_player->SetFacing(facing);
+}
+
 void startTrackingPlayer(const std::string& userId64) 
 {	
 	uint64_t userId = strToUserId(userId64);
@@ -150,6 +174,8 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
+	emscripten::function("getPlayerFacing", &getPlayerFacing);
+	emscripten::function("setPlayerFacing", &setPlayerFacing);
 	emscripten::function("startTrackingPlayer", &startTrackingPlayer);
 	emscripten::function("stopTrackingPlayer", &stopTrackingPlayer);
 }
