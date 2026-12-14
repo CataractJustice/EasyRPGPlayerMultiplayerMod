@@ -509,6 +509,7 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/packets/spritepacket.h
 	src/multiplayer/packets/customframespacket.cpp
 	src/multiplayer/packets/customframespacket.h
+	src/multiplayer/packets/typingpacket.h
 	src/multiplayer/customframes.h
 	src/multiplayer/spriteoverrides.h
 	src/multiplayer/packets/movespeedpacket.cpp
@@ -568,6 +569,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/settings_scene.cpp
 	src/multiplayer/textbubble.h
 	src/multiplayer/textbubble.cpp
+	src/multiplayer/typingbubble.h
+	src/multiplayer/typingbubble.cpp
 	src/multiplayer/nametagscache.h
 	src/multiplayer/nametagscache.cpp
 	src/multiplayer/playertracker.h

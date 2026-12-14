@@ -14,6 +14,8 @@
 #include "nametagscache.h"
 #include "chat_integrated.h"
 #include "playertracker.h"
+#include "typingbubble.h"
+#include "input.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
 
@@ -48,6 +50,7 @@ void sendChatMessage(const std::string& text, const std::string nametag, bool is
 	unsigned char flags = isGlobal ? DataPacketFlag::broadcastForGame : DataPacketFlag::broadcastForMap;
 	OChatMsgPacket chatPacket(text, nametag, flags);
     sendMessage((unsigned char*)&chatPacket, sizeof(chatPacket));
+	CancelOwnTyping();
 	if(Settings::chatBubbles) CreateOwnTextBubble(text);
 }
 
@@ -136,6 +139,13 @@ void setPlayerFacing(int facing)
 	Main_Data::game_player->SetFacing(facing);
 }
 
+// The page calls this when the keyboard leaves the game (Tab to the web chat): the game
+// then gets no key releases, so every held key is let go here instead of staying pressed.
+void releaseGameKeys()
+{
+	Input::ResetKeys();
+}
+
 void startTrackingPlayer(const std::string& userId64) 
 {	
 	uint64_t userId = strToUserId(userId64);
@@ -174,9 +184,12 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
-	emscripten::function("startTrackingPlayer", &startTrackingPlayer);
-	emscripten::function("stopTrackingPlayer", &stopTrackingPlayer);
+	emscripten::function("notifyOwnTyping", &NotifyOwnTyping);
+	emscripten::function("stopOwnTyping", &StopOwnTyping);
+	emscripten::function("releaseGameKeys", &releaseGameKeys);
 	emscripten::function("setPlayerFacing", &setPlayerFacing);
 	emscripten::function("getPlayerFacing", &getPlayerFacing);
+	emscripten::function("startTrackingPlayer", &startTrackingPlayer);
+	emscripten::function("stopTrackingPlayer", &stopTrackingPlayer);
 }
 #endif

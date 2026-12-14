@@ -77,6 +77,7 @@ struct DataPacketSlot
 		cover, //Whether something is drawn over the player where they stand, in their game (1 byte).
 		pbattleanim, //Battle animation played above the player character.
 		customframes, //Ordered frames cut out of a sheet, drawn instead of the normal sprite (variable length).
+		typing, //Whether the player is typing a chat message, one byte (never stored).
 		lastSlot //
 	};
 };

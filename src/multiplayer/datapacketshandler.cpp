@@ -11,6 +11,7 @@
 #include "packets/soundpacket.h"
 #include "packets/spritebitmappacket.h"
 #include "packets/customframespacket.h"
+#include "packets/typingpacket.h"
 #include "packets/chatmsgpacket.h"
 #include "packets/hidespritepacket.h"
 #include "packets/transparencypacket.h"
@@ -173,6 +174,17 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			dataOwnerCharacter->SetCustomFrames(sheet, frames);
 	}
 	break;
+	case DataPacketSlot::typing:
+	if(dataOwnerCharacter.get())
+	{
+		if(sizeof(ITypingPacket) != byteLength)
+			return;
+		ITypingPacket typing;
+		memcpy(&typing, packetData, sizeof(ITypingPacket));
+		if(Settings::typingStatusAnimation)
+			dataOwnerCharacter->SetTyping(typing.state != 0);
+	}
+	break;
 	case DataPacketSlot::sound:
 	if(dataOwnerCharacter.get()) 
 	{
@@ -324,6 +336,11 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		msg.message[max_chat_message_length - 1] = 0;
 		bool isGlobal = msg.scope == DataPacketScope::game;
 		std::string author = dataOwnerCharacter.get() ? dataOwnerCharacter->GetNametag() : std::string(msg.nametag);
+		// The message replaces the typing bubble
+		if(dataOwnerCharacter.get())
+		{
+			dataOwnerCharacter->ClearTyping();
+		}
 		if(dataOwnerCharacter.get() && Settings::chatBubbles) 
 		{
 			dataOwnerCharacter->CreateMessageBubble(std::string(msg.message));

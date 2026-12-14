@@ -14,6 +14,8 @@ void setCurrentMapId(int map);
 int getCurrentMapId();
 
 bool getShouldDisplayOwnNametag();
+// Own nametag is on screen right now (shown and has a name)
+bool isOwnNametagShown();
 void setShouldDisplayOwnNametag(bool value);
 bool getShouldDisplayNametags();
 void setShouldDisplayNametags(bool value);

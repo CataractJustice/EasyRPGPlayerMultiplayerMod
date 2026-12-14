@@ -23,6 +23,7 @@ namespace Settings
 	extern bool drawOtherNametags;
 	extern bool nametagSystemSync;
 	extern bool chatBubbles;
+	extern bool typingStatusAnimation;
 	extern int chatBubbleFadeFrames;
 	extern int chatBubbleFramesBeforeFade;
 	extern int chatBubbleFloatSpeed;

@@ -117,6 +117,11 @@ bool getShouldDisplayOwnNametag()
 	return Settings::drawOwnNametag;
 }
 
+bool isOwnNametagShown()
+{
+	return own_nametag_sprite && own_nametag_sprite->IsVisible() && own_nametag_sprite->GetBitmap();
+}
+
 void setShouldDisplayOwnNametag(bool value)
 {
 	Settings::drawOwnNametag = value;

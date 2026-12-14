@@ -208,6 +208,17 @@ void MultiplayerCharacter::Update()
 		  }
 	 }
 
+	if (typing_bubble) {
+		if (!Settings::typingStatusAnimation) {
+			ClearTyping();
+		} else {
+			typing_bubble->Update();
+			if (typing_bubble->IsFinished()) {
+				ClearTyping();
+			}
+		}
+	}
+
 	for (auto it = battle_animations.begin(); it != battle_animations.end(); ) {
 		(*it)->Update();
 		if ((*it)->IsDone()) {
@@ -293,6 +304,7 @@ MultiplayerCharacter::~MultiplayerCharacter()
 	nametag_sprite.reset();
 	battle_animations.clear();
 	text_bubbles.clear();
+	typing_bubble.reset();
 	for (int i = 0; i < ACTOR_SLOTS; i++) 
 	{
 		delete actors[i];
@@ -543,4 +555,28 @@ int MultiplayerCharacter::GetMoveSpeed() const
 		return data()->move_speed;
 	}
 	return 6;
+}
+
+
+void MultiplayerCharacter::SetTyping(bool typing)
+{
+	if(!typing && !typing_bubble)
+	{
+		return;
+	}
+	if(!typing_bubble)
+	{
+		MapDrawableListScope scope;
+		typing_bubble = std::make_unique<TypingBubble>(this);
+	}
+	typing_bubble->SetActive(typing);
+}
+
+void MultiplayerCharacter::ClearTyping()
+{
+	if(typing_bubble)
+	{
+		MapDrawableListScope scope;
+		typing_bubble.reset();
+	}
 }

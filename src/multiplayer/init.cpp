@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "multiplayerstate.h"
 #include "textbubble.h"
+#include "typingbubble.h"
 #include "main_data.h"
 #include "drawable_mgr.h"
 #include "scene.h"
@@ -192,6 +193,7 @@ void MultiplayerUpdate()
 	NpcSync::update();
 	updateOwnNametag();
 	UpdateOwnTextBubbles();
+	UpdateOwnTyping();
 	Chat_Integrated::update();
 }
 

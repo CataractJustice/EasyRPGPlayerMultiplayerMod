@@ -13,6 +13,7 @@
 #include <memory>
 #include <cstdint>
 #include "textbubble.h"
+#include "typingbubble.h"
 #include "nametags.h"
 #include "packets/positionpacket.h"
 
@@ -26,6 +27,7 @@ private:
 	int flashR, flashG, flashB, flashP, flashT;
 	Game_Actor* actors[ACTOR_SLOTS];
     std::vector<std::unique_ptr<TextBubble>> text_bubbles;
+	std::unique_ptr<TypingBubble> typing_bubble;
 	std::vector<std::unique_ptr<BattleAnimationMap>> battle_animations;
 
 	FileRequestBinding system_request_id;
@@ -68,6 +70,11 @@ public:
 	float GetDistanceToPlayer();
 
 	void PlaySound(lcf::rpg::Sound sound);
+
+	// They started (true) or stopped (false) typing a chat message: shows or fades out their typing bubble
+	void SetTyping(bool typing);
+	// Removes their typing bubble at once
+	void ClearTyping();
 
 	void UpdateActor(IActorInfoPacket* packet, int actorIndex);
 

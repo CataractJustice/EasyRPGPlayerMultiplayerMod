@@ -19,6 +19,7 @@ namespace Settings
 	bool drawOtherNametags = true;
 	bool nametagSystemSync = true;
 	bool chatBubbles = true;
+	bool typingStatusAnimation = true;
 	bool joinMessages = true;
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
@@ -99,6 +100,7 @@ namespace Settings
 			//{ "Global chat", "Toggle global chat visibility", SettingType::Action, nullptr, nullptr, 0, 0, 1, &ToggleGlobalChatVisibility },
 			{ "Reconnect", "Disconnect, clear players & connect again", SettingType::Action, nullptr, nullptr, 0, 0, 1, &Reconnect },
 			{ "Chat bubbles", "Show sent messages above players who sent them", SettingType::Switch, &chatBubbles },
+			{ "Typing status animation", "Show animated dots above players who are typing, and share yours", SettingType::Switch, &typingStatusAnimation },
 			{ "Chat bubble show frames", "How long chat bubble should stay before fading away", SettingType::Range, nullptr, &chatBubbleFramesBeforeFade, 20, 240, 20 },
 			{ "Chat bubble fade frames", "How long does it take chat bubble to fade", SettingType::Range, nullptr, &chatBubbleFadeFrames, 0, 240, 20 },
 			{ "Chat bubble float speed", "How fast should chat bubble float up", SettingType::Range, nullptr, &chatBubbleFloatSpeed, 0, 16, 1 },
