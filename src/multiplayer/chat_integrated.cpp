@@ -18,7 +18,6 @@
 #include "compiler.h"
 #include "connection.h"
 #include "packets/chatmsgpacket.h"
-#include "chatratelimit.h"
 #include "packets/datapacket.h"
 
 #include "options.h"
@@ -979,20 +978,10 @@ namespace {
 		}
 		if (utf8text.empty()) return;
 
-		// Starting the message with "!" sends it to the global chat
-		bool toGlobal = utf8text[0] == '!';
-		std::string toSend = toGlobal ? utf8text.substr(1) : utf8text;
-		if (toSend.empty()) return;
-		// Too many messages or characters in a short time: keep the text and tell the player to wait
-		int characters = ChatRateLimit::CountCharacters(toSend);
-		if (!ChatRateLimit::TryConsume(characters)) {
-			addLogEntry("", ChatRateLimit::WaitMessage(characters), "", CV_LOCAL);
-			return;
-		}
-
-		// Send chat message
-		if (toGlobal) {
-			utf8text = toSend;
+		// Send chat message. Starting it with "!" sends it to the global chat.
+		if (utf8text[0] == '!') {
+			utf8text = utf8text.substr(1);
+			if (utf8text.empty()) return;
 			// Global chat
 			OChatMsgPacket msgPacket(utf8text, getClientUsername(), DataPacketFlag::broadcastForGame);
 			sendMessage((unsigned char*)&msgPacket, sizeof(msgPacket));
