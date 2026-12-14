@@ -15,6 +15,7 @@
 #include "chat_integrated.h"
 #include "playertracker.h"
 #include "typingbubble.h"
+#include "chatratelimit.h"
 #include "input.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
@@ -47,11 +48,19 @@ void sendName(const std::string& username) {
 
 void sendChatMessage(const std::string& text, const std::string nametag, bool isGlobal) {
 	if(text.length() > max_chat_message_length - 1) return;
+	// Too many messages in a short time, the server would drop it anyway
+	if(!ChatRateLimit::TryConsume(ChatRateLimit::CountCharacters(text))) return;
 	unsigned char flags = isGlobal ? DataPacketFlag::broadcastForGame : DataPacketFlag::broadcastForMap;
 	OChatMsgPacket chatPacket(text, nametag, flags);
     sendMessage((unsigned char*)&chatPacket, sizeof(chatPacket));
 	CancelOwnTyping();
 	if(Settings::chatBubbles) CreateOwnTextBubble(text);
+}
+
+// Seconds the web chat has to wait before it can send a message with this many
+// characters, 0 when it can send it now
+double getChatCooldownSeconds(int characters) {
+	return ChatRateLimit::SecondsUntilCanSend(characters);
 }
 
 void setShowOwnNametag(bool show) 
@@ -163,6 +172,7 @@ void stopTrackingPlayer(const std::string& userId64)
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
+	emscripten::function("getChatCooldownSeconds", &getChatCooldownSeconds);
 	emscripten::function("setShowOwnNametag", &setShowOwnNametag);
 	emscripten::function("setOwnSprite", &setCustomSprite);
 	emscripten::function("unsetOwnSprite", &restoreRealSprite);

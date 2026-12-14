@@ -569,6 +569,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/settings_scene.cpp
 	src/multiplayer/textbubble.h
 	src/multiplayer/textbubble.cpp
+	src/multiplayer/chatratelimit.h
+	src/multiplayer/chatratelimit.cpp
 	src/multiplayer/typingbubble.h
 	src/multiplayer/typingbubble.cpp
 	src/multiplayer/nametagscache.h
