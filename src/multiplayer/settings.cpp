@@ -24,8 +24,8 @@ namespace Settings
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
 	int chatBubbleFloatSpeed = 4;
-	int maxChatBubbleLength = 256;
-	int maxChatBubbleWidthBeforeWrapping = 32;
+	int maxChatBubbleLength = 42;
+	int maxChatBubbleWidthBeforeWrapping = 18;
 
 	// Settings are stored in the browser's localStorage. Standalone builds have
 	// no browser storage and keep the defaults for the session.
