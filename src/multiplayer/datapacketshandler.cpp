@@ -358,14 +358,18 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		#ifdef __EMSCRIPTEN__
 		// Browser: the web chat is the single source of chat state. In integrated
 		// mode it mirrors what it displays into the in-game chat.
+		// The author id is passed as a string: account ids are full uint64 and
+		// would lose precision as a JS number.
+		const std::string authorIdString = std::to_string(msg.ownerId);
 		EM_ASM({
 			window.parent.EasyRPGMultiplayer.receiveMessage({
 				author: UTF8ToString($0),
 				message: UTF8ToString($1),
 				isGlobal: $2,
-				mapId: $3
+				mapId: $3,
+				authorId: UTF8ToString($4)
 			});
-		}, author.c_str(), msg.message, isGlobal, msg.mapId);
+		}, author.c_str(), msg.message, isGlobal, msg.mapId, authorIdString.c_str());
 		#else
 		// Standalone: no web chat, the integrated chat displays messages itself
 		if(Chat_Integrated::IsEnabled())
