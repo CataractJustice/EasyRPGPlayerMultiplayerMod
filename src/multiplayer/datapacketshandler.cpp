@@ -334,6 +334,16 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 		memcpy(&msg, packetData, sizeof(IChatMsgPacket));
 		msg.nametag[max_nametag_byte_length - 1] = 0;
 		msg.message[max_chat_message_length - 1] = 0;
+		if(msg.ownerId == 0) 
+		{
+			#ifdef __EMSCRIPTEN__
+			std::string systemMessage = std::string(msg.message);
+			EM_ASM({
+				window.parent.EasyRPGMultiplayer.showSystemMessage(UTF8ToString($0));
+			}, systemMessage.c_str());
+			#endif
+			return;
+		}
 		bool isGlobal = msg.scope == DataPacketScope::game;
 		std::string author = dataOwnerCharacter.get() ? dataOwnerCharacter->GetNametag() : std::string(msg.nametag);
 		// The message replaces the typing bubble
