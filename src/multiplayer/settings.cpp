@@ -21,6 +21,7 @@ namespace Settings
 	bool chatBubbles = true;
 	bool typingStatusAnimation = true;
 	bool joinMessages = true;
+	bool offscreenArrows = true;
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
 	int chatBubbleFloatSpeed = 4;
@@ -106,7 +107,8 @@ namespace Settings
 			{ "Chat bubble float speed", "How fast should chat bubble float up", SettingType::Range, nullptr, &chatBubbleFloatSpeed, 0, 16, 1 },
 			{ "Chat bubble max length", "Max characters per chat bubble before truncating", SettingType::Range, nullptr, &maxChatBubbleLength, 16, 512, 8 },
 			{ "Chat bubble max line length", "Max characters per chat bubble line before wrapping", SettingType::Range, nullptr, &maxChatBubbleWidthBeforeWrapping, 16, 256, 8 },
-			{ "Join messages", "Show info messages about players connecting to the game", SettingType::Switch, &joinMessages}
+			{ "Join messages", "Show info messages about players connecting to the game", SettingType::Switch, &joinMessages},
+			{ "Offscreen arrows", "Show arrows at screen edges pointing to offscreen players", SettingType::Switch, &offscreenArrows }
 		};
 		return items;
 	}

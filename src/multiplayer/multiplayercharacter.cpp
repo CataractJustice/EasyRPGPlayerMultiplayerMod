@@ -16,8 +16,10 @@
 #include "multiplayerstate.h"
 #include "nametagscache.h"
 #include "tilemap_layer.h"
+#include "player.h"
 #include <lcf/data.h>
 #include <lcf/reader_util.h>
+#include <limits>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -60,6 +62,12 @@ protected:
 private:
 	MultiplayerCharacter* mp_target;
 };
+
+struct DisconnectingArrow {
+	std::unique_ptr<Sprite> sprite;
+	int alpha = 0;
+};
+static std::vector<DisconnectingArrow> disconnecting_arrows;
 }
 
 void MultiplayerCharacter::MultiplayerMove(const IPositionPacket& packet) 
@@ -92,6 +100,18 @@ void MultiplayerCharacter::Update()
 			this->nametag_sprite = std::make_unique<Nametags::NametagSprite>();
 			DrawableMgr::SetLocalList(old_list);
 			Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
+		}
+	}
+
+	if (!this->offscreen_arrow_sprite) {
+		auto scene_map = Scene::Find(Scene::SceneType::Map);
+		if (scene_map) {
+			auto old_list = &DrawableMgr::GetLocalList();
+			DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+			this->offscreen_arrow_sprite = std::make_unique<Nametags::NametagSprite>();
+			DrawableMgr::SetLocalList(old_list);
+			this->offscreen_arrow_sprite->SetVisible(false);
+			UpdateOffscreenArrowBitmap();
 		}
 	}
 
@@ -150,6 +170,8 @@ void MultiplayerCharacter::Update()
 			this->nametag_sprite->SetFlashEffect(this->GetFlashColor());
 		}
 	}
+
+	UpdateOffscreenArrow();
 
 	if (this->IsStopping() && !moveQueue.empty()) 
 	{
@@ -263,12 +285,15 @@ MultiplayerCharacter::MultiplayerCharacter(uint64_t id) : Game_PlayerBase(MPlaye
 	}
 	sprite = std::make_unique<Sprite_Character>(this);
 	nametag_sprite = std::make_unique<Nametags::NametagSprite>();
+	offscreen_arrow_sprite = std::make_unique<Nametags::NametagSprite>();
 	if (scene_map) {
 		DrawableMgr::SetLocalList(old_list);
 	}
 
 	SetFlash(255, 255, 255, 0, 0);
 	Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
+	offscreen_arrow_sprite->SetVisible(false);
+	UpdateOffscreenArrowBitmap();
 	Output::Debug("[Multiplayer] New Multiplayer Character Created, id: {}.", id);
 	
 	#ifdef __EMSCRIPTEN__
@@ -302,6 +327,7 @@ MultiplayerCharacter::~MultiplayerCharacter()
 	}
 	sprite.reset();
 	nametag_sprite.reset();
+	offscreen_arrow_sprite.reset();
 	battle_animations.clear();
 	text_bubbles.clear();
 	typing_bubble.reset();
@@ -319,6 +345,104 @@ void MultiplayerCharacter::OnSystemGraphicReady(FileRequestResult* result)
 {
 	if (result && result->success) {
 		Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
+		UpdateOffscreenArrowBitmap();
+	}
+}
+
+void MultiplayerCharacter::UpdateOffscreenArrowBitmap()
+{
+	if (!this->offscreen_arrow_sprite) {
+		return;
+	}
+	BitmapRef system = Cache::System(this->systemname);
+	if (!system) {
+		system = Cache::SystemOrBlack();
+	}
+	this->offscreen_arrow_sprite->SetBitmap(system);
+	this->offscreen_arrow_sprite->SetSrcRect(Rect(40, 8, 16, 8));
+	this->offscreen_arrow_sprite->SetOx(8);
+	this->offscreen_arrow_sprite->SetOy(4);
+}
+
+void MultiplayerCharacter::UpdateOffscreenArrow()
+{
+	if (!this->offscreen_arrow_sprite) {
+		return;
+	}
+
+	const int screen_w = Player::screen_width;
+	const int screen_h = Player::screen_height;
+	const double cx = screen_w * 0.5;
+	const double cy = screen_h * 0.5;
+
+	int char_x = this->GetScreenX();
+	int char_y = this->GetScreenY();
+
+	if (Game_Map::LoopHorizontal()) {
+		const int map_w = Game_Map::GetTilesX() * TILE_SIZE;
+		if (map_w > 0) {
+			if (char_x - cx > map_w * 0.5) char_x -= map_w;
+			else if (char_x - cx < -map_w * 0.5) char_x += map_w;
+		}
+	}
+	if (Game_Map::LoopVertical()) {
+		const int map_h = Game_Map::GetTilesY() * TILE_SIZE;
+		if (map_h > 0) {
+			if (char_y - cy > map_h * 0.5) char_y -= map_h;
+			else if (char_y - cy < -map_h * 0.5) char_y += map_h;
+		}
+	}
+
+	const bool offscreen =
+		(char_x + 12 <= 0) ||
+		(char_x - 12 >= screen_w) ||
+		(char_y <= 0) ||
+		(char_y - 32 >= screen_h);
+
+	const bool should_show = Settings::offscreenArrows && this->confirmed && this->IsVisible() && offscreen;
+
+	if (Nametags::IsScreenTransitioning()) {
+		this->offscreen_arrow_alpha = 0;
+	} else {
+		constexpr int step = (255 + Nametags::FADE_FRAMES - 1) / Nametags::FADE_FRAMES;
+		this->offscreen_arrow_alpha = std::clamp(
+			this->offscreen_arrow_alpha + (should_show ? step : -step),
+			0, 255
+		);
+	}
+
+	this->offscreen_arrow_sprite->SetVisible(this->offscreen_arrow_alpha > 0);
+	this->offscreen_arrow_sprite->SetOpacity(this->offscreen_arrow_alpha, this->offscreen_arrow_alpha);
+
+	if (this->offscreen_arrow_alpha > 0) {
+		if (offscreen) {
+			const double tx = static_cast<double>(char_x);
+			const double ty = static_cast<double>(char_y - TILE_SIZE);
+			const double dx = tx - cx;
+			const double dy = ty - cy;
+			if (dx != 0.0 || dy != 0.0) {
+				constexpr double margin = 6.0;
+				const double half_w = std::max(1.0, cx - margin);
+				const double half_h = std::max(1.0, cy - margin);
+				const double tx_edge = (dx != 0.0) ? (half_w / std::abs(dx)) : std::numeric_limits<double>::infinity();
+				const double ty_edge = (dy != 0.0) ? (half_h / std::abs(dy)) : std::numeric_limits<double>::infinity();
+				const double t = std::min(tx_edge, ty_edge);
+
+				double angle = 0.0;
+				if (tx_edge < ty_edge) {
+					angle = (dx > 0.0) ? (M_PI * 0.5) : (-M_PI * 0.5);
+				} else {
+					angle = (dy > 0.0) ? M_PI : 0.0;
+				}
+
+				this->offscreen_arrow_sprite->SetX(static_cast<int>(std::lround(cx + dx * t)));
+				this->offscreen_arrow_sprite->SetY(static_cast<int>(std::lround(cy + dy * t)));
+				this->offscreen_arrow_sprite->SetAngle(angle);
+			}
+		}
+		this->offscreen_arrow_sprite->SetZ(Priority_EventsAbove + 1001);
+		this->offscreen_arrow_sprite->SetTone(Main_Data::game_screen->GetTone());
+		this->offscreen_arrow_sprite->SetFlashEffect(this->GetFlashColor());
 	}
 }
 
@@ -333,6 +457,7 @@ void MultiplayerCharacter::SetSystem(const std::string& newsystem)
 			request->Start();
 		}
 		Nametags::UpdateNametagBitmap(*this->nametag_sprite, this->nametag, this->systemname, this);
+		UpdateOffscreenArrowBitmap();
 	}
 }
 
@@ -372,6 +497,29 @@ void MultiplayerCharacter::UpdateCharacters()
 		if(map_pair.second)
 			map_pair.second->Update();
 	}
+
+	if (!disconnecting_arrows.empty()) {
+		auto old_list = &DrawableMgr::GetLocalList();
+		auto scene_map = Scene::Find(Scene::SceneType::Map);
+		if (scene_map) {
+			DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+		}
+		constexpr int step = (255 + Nametags::FADE_FRAMES - 1) / Nametags::FADE_FRAMES;
+		const bool transitioning = Nametags::IsScreenTransitioning();
+		for (auto it = disconnecting_arrows.begin(); it != disconnecting_arrows.end(); ) {
+			it->alpha = transitioning ? 0 : std::max(0, it->alpha - step);
+			if (it->alpha <= 0 || !it->sprite) {
+				it = disconnecting_arrows.erase(it);
+			} else {
+				it->sprite->SetVisible(true);
+				it->sprite->SetOpacity(it->alpha, it->alpha);
+				++it;
+			}
+		}
+		if (scene_map) {
+			DrawableMgr::SetLocalList(old_list);
+		}
+	}
 }
 
 void MultiplayerCharacter::RemovePlayer(uint64_t id) 
@@ -387,6 +535,11 @@ void MultiplayerCharacter::RemovePlayer(uint64_t id)
 	auto scene_map = Scene::Find(Scene::SceneType::Map);
 	if (scene_map) {
 		DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+	}
+	auto& ch = characterIterator->second;
+	if (ch && ch->offscreen_arrow_sprite && ch->offscreen_arrow_alpha > 0 && scene_map && !Nametags::IsScreenTransitioning()) {
+		disconnecting_arrows.push_back({std::move(ch->offscreen_arrow_sprite), ch->offscreen_arrow_alpha});
+		ch->offscreen_arrow_alpha = 0;
 	}
 	characters.erase(characterIterator);
 	NpcSync::clearPlayerEventLayers(id);
@@ -413,6 +566,7 @@ void MultiplayerCharacter::ClearCharacters()
 		DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
 	}
 	characters.clear();
+	disconnecting_arrows.clear();
 	if (scene_map) {
 		DrawableMgr::SetLocalList(old_list);
 	}

@@ -33,6 +33,8 @@ private:
 	FileRequestBinding system_request_id;
 
 	void OnSystemGraphicReady(FileRequestResult* result);
+	void UpdateOffscreenArrowBitmap();
+	void UpdateOffscreenArrow();
 
 	bool confirmed = false;
 
@@ -47,8 +49,10 @@ public:
 
 	std::unique_ptr<Sprite_Character> sprite;
 	std::unique_ptr<Sprite> nametag_sprite;
+	std::unique_ptr<Sprite> offscreen_arrow_sprite;
 	Nametags::Fade nametag_fade;
 	Nametags::Fade sprite_fade;
+	int offscreen_arrow_alpha = 0;
 
 	MultiplayerCharacter(uint64_t id);
 	~MultiplayerCharacter() override;
