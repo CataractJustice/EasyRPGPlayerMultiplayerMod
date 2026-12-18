@@ -1044,7 +1044,7 @@ void Chat_Integrated::update() {
 
 void Chat_Integrated::gotMessage(std::string name, std::string trip, std::string msg, std::string src) {
 	addLogEntry(
-		(src == "G" ? "G←" : "") + name,
+		(src == "G" ? "G←" : src == "P" ? "P←" : "") + name,
 		":\n",
 		"\u00A0" + msg,
 		src == "G" ? CV_GLOBAL : CV_LOCAL
@@ -1061,14 +1061,14 @@ void Chat_Integrated::clearMessages() {
 }
 
 #ifdef __EMSCRIPTEN__
-void Chat_Integrated::addMessage(std::string author, std::string message, bool isGlobal) {
+void Chat_Integrated::addMessage(std::string author, std::string message, bool isGlobal, bool isPersonal) {
 	if(author == "[info]") 
 	{
 		showInfo(message);
 	}
 	else 
 	{
-		gotMessage(author, "", message, isGlobal ? "G" : "L");
+		gotMessage(author, "", message, isPersonal ? "P" : isGlobal ? "G" : "L");
 	}
 }
 

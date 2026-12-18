@@ -96,9 +96,10 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 	memcpy(&packetHeader, packetData, sizeof(IDataPacket));
 	// The server stamps every packet with the room the receiver was in when it
 	// was sent. Packets for the room we just left can still arrive after we
-	// changed rooms: drop them. Game and server wide data is not tied to a room.
+	// changed rooms: drop them. Personal, game and server data is not tied to a room.
 	// (scope is a value of DataPacketScope, not a set of bit flags)
 	const bool roomIndependent =
+		packetHeader.scope == DataPacketScope::personal ||
 		packetHeader.scope == DataPacketScope::game ||
 		packetHeader.scope == DataPacketScope::server ||
 		packetHeader.scope == DataPacketScope::direct;
@@ -349,6 +350,7 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			return;
 		}
 		bool isGlobal = msg.scope == DataPacketScope::game;
+		bool isPersonal = msg.scope == DataPacketScope::personal;
 		std::string author = dataOwnerCharacter.get() ? dataOwnerCharacter->GetNametag() : std::string(msg.nametag);
 		// The message replaces the typing bubble
 		if(dataOwnerCharacter.get())
@@ -370,15 +372,16 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 				author: UTF8ToString($0),
 				message: UTF8ToString($1),
 				isGlobal: $2,
-				mapId: $3,
-				authorId: UTF8ToString($4)
+				isPersonal: $3,
+				mapId: $4,
+				authorId: UTF8ToString($5)
 			});
-		}, author.c_str(), msg.message, isGlobal, msg.mapId, authorIdString.c_str());
+		}, author.c_str(), msg.message, isGlobal, isPersonal, msg.mapId, authorIdString.c_str());
 		#else
 		// Standalone: no web chat, the integrated chat displays messages itself
 		if(Chat_Integrated::IsEnabled())
 		{
-			Chat_Integrated::gotMessage(author, "", std::string(msg.message), isGlobal ? "G" : "L");
+			Chat_Integrated::gotMessage(author, "", std::string(msg.message), isPersonal ? "P" : isGlobal ? "G" : "L");
 		}
 		#endif
 	}

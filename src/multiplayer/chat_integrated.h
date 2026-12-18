@@ -65,7 +65,7 @@ namespace Chat_Integrated {
 
 #ifdef __EMSCRIPTEN__
 	/** A message displayed by the web chat */
-	void addMessage(std::string author, std::string message, bool isGlobal);
+	void addMessage(std::string author, std::string message, bool isGlobal, bool isPersonal);
 	/**
 	 * State of the web chat input (or username prompt) to display.
 	 * visible: the web chat shows this input even without focus (username form).
