@@ -15,6 +15,7 @@
 #include "chat_integrated.h"
 #include "playertracker.h"
 #include "typingbubble.h"
+#include "teleport_finder.h"
 #include "input.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/bind.h>
@@ -114,6 +115,11 @@ void setUserNametagById(const std::string& userId64, const std::string& username
 std::string getSystemGraphicName() 
 {
 	return std::string(Main_Data::game_system->GetSystemName());
+}
+
+void setTeleportLocationName(int mapId, const std::string& locationName)
+{
+	Multiplayer::SetMapLocationName(mapId, locationName);
 }
 
 // Which way the local player looks: 0 up, 1 right, 2 down, 3 left.
@@ -226,6 +232,7 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("scrollChat", &Chat_Integrated::ScrollLog);
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
+	emscripten::function("setTeleportLocationName", &setTeleportLocationName);
 	emscripten::function("notifyOwnTyping", &NotifyOwnTyping);
 	emscripten::function("stopOwnTyping", &StopOwnTyping);
 	emscripten::function("releaseGameKeys", &releaseGameKeys);

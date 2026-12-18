@@ -10,6 +10,7 @@
 #include "text.h"
 #include "async_handler.h"
 #include "nametags.h"
+#include "teleport_finder.h"
 #include <algorithm>
 #include <cmath>
 #include "settings.h"
@@ -17,6 +18,7 @@
 #include "nametagscache.h"
 #include "tilemap_layer.h"
 #include "player.h"
+#include "utils.h"
 #include <lcf/data.h>
 #include <lcf/reader_util.h>
 #include <limits>
@@ -68,6 +70,15 @@ struct DisconnectingArrow {
 	int alpha = 0;
 };
 static std::vector<DisconnectingArrow> disconnecting_arrows;
+
+int GetClosestWrappedCoordinate(int coordinate, int origin, int map_size, bool loops) {
+	if (!loops || map_size <= 0) {
+		return coordinate;
+	}
+
+	const int delta = coordinate - origin;
+	return origin + Utils::PositiveModulo(delta + map_size / 2, map_size) - map_size / 2;
+}
 }
 
 void MultiplayerCharacter::MultiplayerMove(const IPositionPacket& packet) 
@@ -375,23 +386,12 @@ void MultiplayerCharacter::UpdateOffscreenArrow()
 	const double cx = screen_w * 0.5;
 	const double cy = screen_h * 0.5;
 
-	int char_x = this->GetScreenX();
-	int char_y = this->GetScreenY();
-
-	if (Game_Map::LoopHorizontal()) {
-		const int map_w = Game_Map::GetTilesX() * TILE_SIZE;
-		if (map_w > 0) {
-			if (char_x - cx > map_w * 0.5) char_x -= map_w;
-			else if (char_x - cx < -map_w * 0.5) char_x += map_w;
-		}
-	}
-	if (Game_Map::LoopVertical()) {
-		const int map_h = Game_Map::GetTilesY() * TILE_SIZE;
-		if (map_h > 0) {
-			if (char_y - cy > map_h * 0.5) char_y -= map_h;
-			else if (char_y - cy < -map_h * 0.5) char_y += map_h;
-		}
-	}
+	const int player_x = Main_Data::game_player->GetScreenX();
+	const int player_y = Main_Data::game_player->GetScreenY();
+	const int char_x = GetClosestWrappedCoordinate(
+		this->GetScreenX(), player_x, Game_Map::GetTilesX() * TILE_SIZE, Game_Map::LoopHorizontal());
+	const int char_y = GetClosestWrappedCoordinate(
+		this->GetScreenY(), player_y, Game_Map::GetTilesY() * TILE_SIZE, Game_Map::LoopVertical());
 
 	const bool offscreen =
 		(char_x + 12 <= 0) ||
@@ -416,10 +416,8 @@ void MultiplayerCharacter::UpdateOffscreenArrow()
 
 	if (this->offscreen_arrow_alpha > 0) {
 		if (offscreen) {
-			const double tx = static_cast<double>(char_x);
-			const double ty = static_cast<double>(char_y - TILE_SIZE);
-			const double dx = tx - cx;
-			const double dy = ty - cy;
+			const double dx = static_cast<double>(char_x) - cx;
+			const double dy = static_cast<double>(char_y - TILE_SIZE) - cy;
 			if (dx != 0.0 || dy != 0.0) {
 				constexpr double margin = 6.0;
 				const double half_w = std::max(1.0, cx - margin);
@@ -689,6 +687,7 @@ void MultiplayerCharacter::ShowBattleAnimation(int animation_id, bool global, in
 void MultiplayerCharacter::OnMapDispose() 
 {
 	ClearCharacters();
+	Multiplayer::ClearTeleportDirections();
 }
 
 int MultiplayerCharacter::GetPlayerCount() 

@@ -24,6 +24,7 @@ namespace Settings
 	bool typingStatusAnimation = true;
 	bool joinMessages = true;
 	bool offscreenArrows = true;
+	bool teleportDirections = false;
 	bool mapInfoDisplay = false;
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
@@ -112,6 +113,7 @@ namespace Settings
 			{ "Chat bubble max line length", "Max characters per chat bubble line before wrapping", SettingType::Range, nullptr, &maxChatBubbleWidthBeforeWrapping, 16, 256, 8 },
 			{ "Join messages", "Show info messages about players connecting to the game", SettingType::Switch, &joinMessages},
 			{ "Offscreen arrows", "Show arrows at screen edges pointing to offscreen players", SettingType::Switch, &offscreenArrows },
+			{ "Teleport directions", "Show the destination of teleport events", SettingType::Switch, &teleportDirections },
 			{ "Map and tile info", "Show the current map ID and your tile coordinates", SettingType::Switch, &mapInfoDisplay }
 		};
 		return items;
@@ -190,6 +192,7 @@ namespace Settings
 					{ "Chat bubble max line length", { "Ancho máx. línea burbuja", "Máximo de caracteres por línea antes del salto de línea" } },
 					{ "Join messages", { "Mensajes de conexión", "Muestra avisos cuando otros jugadores se conectan al juego" } },
 					{ "Offscreen arrows", { "Flechas fuera de pantalla", "Muestra flechas en los bordes hacia jugadores fuera de pantalla" } },
+					{ "Teleport directions", { "Direcciones de teletransporte", "Muestra el destino de los eventos de teletransporte" } },
 					{ "Map and tile info", { "Información de mapa y casilla", "Muestra el ID del mapa actual y tus coordenadas de casilla" } }
 				} },
 				{ "ru", {
@@ -211,6 +214,7 @@ namespace Settings
 					{ "Chat bubble max line length", { "Макс. длина строки облачка", "Максимум символов в строке облачка до переноса" } },
 					{ "Join messages", { "Сообщения о входе", "Показывать уведомления о подключении игроков к игре" } },
 					{ "Offscreen arrows", { "Стрелки за экраном", "Показывать стрелки у краёв экрана к игрокам вне экрана" } },
+					{ "Teleport directions", { "Направления телепортации", "Показывать место назначения событий телепортации" } },
 					{ "Map and tile info", { "Информация о карте и клетке", "Показывать ID карты и координаты вашей клетки" } }
 				} }
 			};

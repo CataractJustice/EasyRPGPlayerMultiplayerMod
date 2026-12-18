@@ -103,6 +103,7 @@ namespace Game_Multiplayer {
 		last_language = Settings::GetLanguage();
 		settings_window.reset(new Window_Multiplayer(0, 32, SCREEN_TARGET_WIDTH, SCREEN_TARGET_HEIGHT - 32));
 		help_window.reset(new Window_Help(0, 0, SCREEN_TARGET_WIDTH, 32));
+		help_window->SetFont(Font::Tiny());
 		settings_window->SetHelpWindow(help_window.get());
 		settings_window->Refresh();
 	}

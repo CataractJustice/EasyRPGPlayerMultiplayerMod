@@ -19,6 +19,7 @@
 #define EP_MULTIPLAYER_TELEPORT_FINDER_H
 
 #include <cstdint>
+#include <string>
 #include <vector>
 #include <lcf/rpg/eventcommand.h>
 
@@ -38,6 +39,10 @@ struct ActiveTeleport {
 	int event_x = 0;
 	/** Event Y position in tiles. */
 	int event_y = 0;
+	/** Event X screen position in pixels. */
+	int event_screen_x = 0;
+	/** Event Y screen position in pixels. */
+	int event_screen_y = 0;
 	/** Map ID the player is teleported to. */
 	int target_map_id = 0;
 };
@@ -51,6 +56,15 @@ struct ActiveTeleport {
  * @return vector of ActiveTeleport items.
  */
 std::vector<ActiveTeleport> GetActiveTeleports();
+
+/** Updates a location name received from the frontend's maps.json index. */
+void SetMapLocationName(int map_id, const std::string& location_name);
+
+/** Updates the visible location labels for this frame. */
+void UpdateTeleportDirections();
+
+/** Removes labels owned by the current map scene. */
+void ClearTeleportDirections();
 
 } // namespace Multiplayer
 

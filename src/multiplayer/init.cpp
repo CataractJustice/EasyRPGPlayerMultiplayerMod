@@ -18,6 +18,7 @@
 #include "scene.h"
 #include "chat_integrated.h"
 #include "playertracker.h"
+#include "multiplayer/teleport_finder.h"
 
 #ifdef __EMSCRIPTEN__
 std::string getGameName()
@@ -191,6 +192,7 @@ void MultiplayerUpdate()
 	//OPositionPacket sends cover info instead
 	//NpcSync::updateOwnCover();
 	MultiplayerCharacter::UpdateCharacters();
+	Multiplayer::UpdateTeleportDirections();
 	NpcSync::update();
 	updateOwnNametag();
 	updateMapInfoDisplay();

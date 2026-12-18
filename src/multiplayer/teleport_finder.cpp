@@ -17,9 +17,151 @@
 
 #include "multiplayer/teleport_finder.h"
 
+#include "bitmap.h"
+#include "cache.h"
+#include "color.h"
+#include "drawable_mgr.h"
+#include "font.h"
 #include "game_event.h"
 #include "game_map.h"
-#include "game_character.h"
+#include "game_player.h"
+#include "game_screen.h"
+#include "game_system.h"
+#include "main_data.h"
+#include "multiplayer/nametags.h"
+#include "multiplayer/settings.h"
+#include "multiplayer/typingbubble.h"
+#include "player.h"
+#include "scene.h"
+#include "scene_map.h"
+#include "text.h"
+#include "utils.h"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+
+namespace {
+
+struct TeleportDirectionLabel {
+	std::unique_ptr<Nametags::NametagSprite> sprite;
+	std::string text;
+	int width = 0;
+	int height = 0;
+};
+
+std::map<int, TeleportDirectionLabel> teleport_labels;
+std::map<int, std::string> map_location_names;
+int label_map_id = 0;
+std::string label_system_name;
+
+std::string GetTeleportDestinationName(int map_id) {
+	const auto location = map_location_names.find(map_id);
+	if (location != map_location_names.end() && !location->second.empty()) {
+		return location->second;
+	}
+
+	const std::string_view map_name = Game_Map::GetMapName(map_id);
+	if (!map_name.empty()) {
+		return std::string(map_name);
+	}
+	return std::to_string(map_id);
+}
+
+void SetLabelBitmap(TeleportDirectionLabel& label, const std::string& text, const std::string& system_name) {
+	FontRef font = Font::Tiny();
+	if (!font) {
+		label.sprite->SetBitmap(nullptr);
+		label.width = 0;
+		label.height = 0;
+		return;
+	}
+
+	const Rect text_size = Text::GetSize(*font, text);
+	if (text_size.width <= 0 || text_size.height <= 0) {
+		label.sprite->SetBitmap(nullptr);
+		label.width = 0;
+		label.height = 0;
+		return;
+	}
+
+	BitmapRef system = Cache::System(system_name);
+	if (!system) {
+		system = Cache::SystemOrBlack();
+	}
+
+	BitmapRef bitmap = Bitmap::Create(text_size.width, text_size.height, Color(0, 0, 0, 0));
+	if (!bitmap) {
+		label.sprite->SetBitmap(nullptr);
+		label.width = 0;
+		label.height = 0;
+		return;
+	}
+
+	Text::Draw(*bitmap, 0, 0, *font, *system, 0, text);
+	label.sprite->SetBitmap(bitmap);
+	label.sprite->SetOx(text_size.width / 2);
+	label.sprite->SetOy(text_size.height);
+	label.width = text_size.width;
+	label.height = text_size.height;
+	label.text = text;
+}
+
+bool IsOffscreen(int x, int y) {
+	return x + 12 <= 0 || x - 12 >= Player::screen_width
+		|| y <= 0 || y - 32 >= Player::screen_height;
+}
+
+int GetClosestWrappedCoordinate(int coordinate, int origin, int map_size, bool loops) {
+	if (!loops || map_size <= 0) {
+		return coordinate;
+	}
+
+	const int delta = coordinate - origin;
+	return origin + Utils::PositiveModulo(delta + map_size / 2, map_size) - map_size / 2;
+}
+
+void PlaceLabel(TeleportDirectionLabel& label, const Multiplayer::ActiveTeleport& teleport) {
+	const int screen_w = Player::screen_width;
+	const int screen_h = Player::screen_height;
+	const int player_x = Main_Data::game_player->GetScreenX();
+	const int player_y = Main_Data::game_player->GetScreenY();
+	const int event_x = GetClosestWrappedCoordinate(
+		teleport.event_screen_x, player_x, Game_Map::GetTilesX() * TILE_SIZE, Game_Map::LoopHorizontal());
+	const int event_y = GetClosestWrappedCoordinate(
+		teleport.event_screen_y, player_y, Game_Map::GetTilesY() * TILE_SIZE, Game_Map::LoopVertical());
+
+	if (!IsOffscreen(event_x, event_y)) {
+		label.sprite->SetX(std::clamp(event_x, label.width / 2 + 1, std::max(label.width / 2 + 1, screen_w - label.width / 2 - 1)));
+		label.sprite->SetY(std::clamp(event_y - 32 - 2, label.height + 1, std::max(label.height + 1, screen_h - 1)));
+		return;
+	}
+
+	const double center_x = screen_w * 0.5;
+	const double center_y = screen_h * 0.5;
+	const double dx = event_x - center_x;
+	const double dy = event_y - 32 - center_y;
+	if (dx == 0.0 && dy == 0.0) {
+		return;
+	}
+
+	constexpr double margin = 6.0;
+	const double half_w = std::max(1.0, center_x - margin);
+	const double half_h = std::max(1.0, center_y - margin);
+	const double tx = dx != 0.0 ? half_w / std::abs(dx) : std::numeric_limits<double>::infinity();
+	const double ty = dy != 0.0 ? half_h / std::abs(dy) : std::numeric_limits<double>::infinity();
+	const double t = std::min(tx, ty);
+	const int edge_x = static_cast<int>(std::lround(center_x + dx * t));
+	const int edge_y = static_cast<int>(std::lround(center_y + dy * t));
+	label.sprite->SetX(std::clamp(edge_x, label.width / 2 + 1, std::max(label.width / 2 + 1, screen_w - label.width / 2 - 1)));
+	label.sprite->SetY(std::clamp(edge_y, label.height + 1, std::max(label.height + 1, screen_h - 1)));
+}
+
+} // namespace
 
 namespace Multiplayer {
 
@@ -28,33 +170,100 @@ std::vector<ActiveTeleport> GetActiveTeleports() {
 
 	const auto& events = Game_Map::GetEvents();
 	for (const Game_Event& event : events) {
-		int num_pages = event.GetNumPages();
-		for (int page_idx = 0; page_idx < num_pages; ++page_idx) {
-			const lcf::rpg::EventPage* page = event.GetPage(page_idx);
-			if (page == nullptr) {
+		const lcf::rpg::EventPage* page = event.GetActivePage();
+		if (!page) {
+			continue;
+		}
+
+		for (const lcf::rpg::EventCommand& com : page->event_commands) {
+			if (com.code != static_cast<int32_t>(lcf::rpg::EventCommand::Code::Teleport)
+				|| com.parameters.size() < 3) {
 				continue;
 			}
 
-			const std::vector<lcf::rpg::EventCommand>& commands = page->event_commands;
-			for (const lcf::rpg::EventCommand& com : commands) {
-				if (com.code != static_cast<int32_t>(lcf::rpg::EventCommand::Code::Teleport)) {
-					continue;
-				}
-				if (com.parameters.size() < 3) {
-					continue;
-				}
-
-				ActiveTeleport teleport;
-				teleport.event_id = event.GetId();
-				teleport.event_x = event.GetX();
-				teleport.event_y = event.GetY();
-				teleport.target_map_id = com.parameters[0];
+			ActiveTeleport teleport;
+			teleport.event_id = event.GetId();
+			teleport.event_x = event.GetX();
+			teleport.event_y = event.GetY();
+			teleport.event_screen_x = event.GetScreenX();
+			teleport.event_screen_y = event.GetScreenY();
+			teleport.target_map_id = com.parameters[0];
+			if (teleport.target_map_id != Game_Map::GetMapId()) {
 				teleports.push_back(teleport);
 			}
+			break;
 		}
 	}
 
 	return teleports;
+}
+
+void SetMapLocationName(int map_id, const std::string& location_name) {
+	if (map_id > 0 && !location_name.empty()) {
+		map_location_names[map_id] = location_name;
+	}
+}
+
+void UpdateTeleportDirections() {
+	auto scene_map = Scene::Find(Scene::SceneType::Map);
+	if (!scene_map || !Main_Data::game_player) {
+		return;
+	}
+
+	MapDrawableListScope scope;
+	if (!Settings::teleportDirections) {
+		teleport_labels.clear();
+		label_map_id = Game_Map::GetMapId();
+		return;
+	}
+
+	const int map_id = Game_Map::GetMapId();
+	if (label_map_id != map_id) {
+		teleport_labels.clear();
+		label_map_id = map_id;
+	}
+
+	const std::string system_name(Main_Data::game_system->GetSystemName());
+	const bool system_changed = system_name != label_system_name;
+	label_system_name = system_name;
+
+	const std::vector<ActiveTeleport> teleports = GetActiveTeleports();
+	std::set<int> active_event_ids;
+	for (const ActiveTeleport& teleport : teleports) {
+		const std::string text = GetTeleportDestinationName(teleport.target_map_id);
+		auto [it, inserted] = teleport_labels.try_emplace(teleport.event_id);
+		TeleportDirectionLabel& label = it->second;
+		if (inserted) {
+			label.sprite = std::make_unique<Nametags::NametagSprite>();
+		}
+		if (inserted || label.text != text || system_changed) {
+			SetLabelBitmap(label, text, system_name);
+		}
+		active_event_ids.insert(teleport.event_id);
+		label.sprite->SetVisible(true);
+		label.sprite->SetZ(Priority_Maximum - 1);
+		label.sprite->SetTone(Main_Data::game_screen->GetTone());
+		PlaceLabel(label, teleport);
+	}
+
+	for (auto it = teleport_labels.begin(); it != teleport_labels.end();) {
+		if (active_event_ids.find(it->first) == active_event_ids.end()) {
+			it = teleport_labels.erase(it);
+		} else {
+			++it;
+		}
+	}
+}
+
+void ClearTeleportDirections() {
+	auto scene_map = Scene::Find(Scene::SceneType::Map);
+	if (scene_map) {
+		MapDrawableListScope scope;
+		teleport_labels.clear();
+	} else {
+		teleport_labels.clear();
+	}
+	label_map_id = 0;
 }
 
 } // namespace Multiplayer
