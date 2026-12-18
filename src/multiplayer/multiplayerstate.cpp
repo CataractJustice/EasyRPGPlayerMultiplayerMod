@@ -10,6 +10,7 @@
 #include "packets/spritepacket.h"
 #include "packets/customframespacket.h"
 #include <charconv>
+#include <unordered_set>
 #include <vector>
 #include "init.h"
 #ifdef __EMSCRIPTEN__
@@ -120,6 +121,11 @@ bool getShouldDisplayOwnNametag()
 bool isOwnNametagShown()
 {
 	return own_nametag_sprite && own_nametag_sprite->IsVisible() && own_nametag_sprite->GetBitmap();
+}
+
+const Sprite* getOwnNametagSprite()
+{
+	return own_nametag_sprite.get();
 }
 
 void setShouldDisplayOwnNametag(bool value)
@@ -350,4 +356,31 @@ namespace Settings {
 		return true;
 	}
 
+}
+
+namespace {
+	std::unordered_set<uint64_t> mutedPlayers;
+}
+
+void mutePlayer(uint64_t userId)
+{
+	if(userId != 0)
+	{
+		mutedPlayers.insert(userId);
+	}
+}
+
+void unmutePlayer(uint64_t userId)
+{
+	mutedPlayers.erase(userId);
+}
+
+void clearMutedPlayers()
+{
+	mutedPlayers.clear();
+}
+
+bool isPlayerMuted(uint64_t userId)
+{
+	return userId != 0 && mutedPlayers.find(userId) != mutedPlayers.end();
 }

@@ -1,7 +1,10 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include "customframes.h"
 #include "spriteoverrides.h"
+
+class Sprite;
 
 // Runtime multiplayer state and logic for the local player (username, current
 // map, custom sprite, own nametag, outgoing packets). This is kept separate
@@ -16,6 +19,7 @@ int getCurrentMapId();
 bool getShouldDisplayOwnNametag();
 // Own nametag is on screen right now (shown and has a name)
 bool isOwnNametagShown();
+const Sprite* getOwnNametagSprite();
 void setShouldDisplayOwnNametag(bool value);
 bool getShouldDisplayNametags();
 void setShouldDisplayNametags(bool value);
@@ -52,3 +56,8 @@ void clearOwnGameSprites();
 
 void sendAllSettings();
 void sendConnectionNotification();
+
+void mutePlayer(uint64_t userId);
+void unmutePlayer(uint64_t userId);
+void clearMutedPlayers();
+bool isPlayerMuted(uint64_t userId);

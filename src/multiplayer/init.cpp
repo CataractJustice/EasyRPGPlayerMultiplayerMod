@@ -152,6 +152,7 @@ void MultiplayerStart()
 {
 	Output::Debug("[Multiplayer] Multiplayer start");
 	Settings::LoadAll();
+	Settings::SyncLanguage();
 #ifdef __EMSCRIPTEN__
 	Chat_Integrated::SetEnabled(isIntegratedChatEnabled());
 #endif

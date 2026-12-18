@@ -5,6 +5,7 @@
 #include "game_event.h"
 #include "game_vehicle.h"
 #include "game_screen.h"
+#include "game_system.h"
 #include "game_pictures.h"
 #include "game_map.h"
 #include "main_data.h"
@@ -13,6 +14,7 @@
 #include "sprite_timer.h"
 #include "sprite_airshipshadow.h"
 #include "multiplayer/multiplayercharacter.h"
+#include "multiplayer/multiplayerstate.h"
 #include "multiplayer/settings.h"
 #include "cache.h"
 #include "async_handler.h"
@@ -520,48 +522,61 @@ FrameBuffer CaptureFrameBuffer(
 		}
 	}
 
+	auto capture_nametag = [&](const Sprite* spr, const std::string& nametag_text, const std::string& system_name) {
+		if (!spr || nametag_text.empty() || !near_screen(spr)) return;
+
+		FrameBufferSprite fbs;
+		fbs.x = spr->GetX();
+		fbs.y = spr->GetY();
+		fbs.ox = spr->GetOx();
+		fbs.oy = spr->GetOy();
+		fbs.render_ox = spr->GetRenderOx();
+		fbs.render_oy = spr->GetRenderOy();
+		fbs.src_rect = spr->GetSrcRect();
+		fbs.sprite_rect = spr->GetSpriteRect();
+		fbs.zoom_x = spr->GetZoomX();
+		fbs.zoom_y = spr->GetZoomY();
+		fbs.angle = spr->GetAngle();
+		fbs.flip_x = spr->GetFlipX();
+		fbs.flip_y = spr->GetFlipY();
+		fbs.bush_depth = 0;
+		fbs.opacity_top = spr->GetOpacity(0);
+		fbs.opacity_bottom = spr->GetOpacity(1);
+		fbs.blend_type = spr->GetBlendType();
+		fbs.blend_color = spr->GetBlendColor();
+		fbs.tone = spr->GetTone();
+		fbs.flash_effect = spr->GetFlashEffect();
+		fbs.waver_depth = spr->GetWaverDepth();
+		fbs.waver_phase = spr->GetWaverPhase();
+		fbs.z = spr->GetZ();
+		// Use visible=true since we know it should be displayed
+		fbs.visible = true;
+		fbs.dirty = spr->GetDirty();
+		// Store the nametag text and system name for rendering
+		fbs.nametag_text = nametag_text;
+		fbs.system_name = system_name;
+		fbs.resource_type = FrameBufferSprite::ResourceType::Nametag;
+		Output::Debug("[FrameCapture] Captured nametag: text='{}', system='{}', z={}, x={}, y={}, visible={}",
+			fbs.nametag_text, fbs.system_name, fbs.z, fbs.x, fbs.y, fbs.visible);
+		fb.sprites.push_back(fbs);
+	};
+
+	// Capture local player's own nametag if enabled and currently shown
+	if (Settings::drawOwnNametag && player && player->IsVisible()) {
+		const Sprite* own_nametag = getOwnNametagSprite();
+		if (own_nametag && own_nametag->IsVisible() && own_nametag->GetBitmap()) {
+			std::string system_name = Main_Data::game_system ? std::string(Main_Data::game_system->GetSystemName()) : std::string();
+			capture_nametag(own_nametag, getClientUsername(), system_name);
+		}
+	}
+
 	// Capture remote players (MultiplayerCharacters)
 	for (const auto& mp_char : remote_players) {
 		if (mp_char && mp_char->sprite && mp_char->sprite->IsVisible()) {
 			capture_sprite(mp_char->sprite.get(), mp_char.get());
 			// Also capture nametag if it should be displayed (matching MultiplayerCharacter::Update logic)
-			if (Settings::drawOtherNametags && mp_char->nametag_sprite && mp_char->IsConfirmed() && mp_char->IsVisible() && !mp_char->GetNametag().empty()
-					&& near_screen(mp_char->nametag_sprite.get())) {
-				FrameBufferSprite fbs;
-				auto* spr = mp_char->nametag_sprite.get();
-				fbs.x = spr->GetX();
-				fbs.y = spr->GetY();
-				fbs.ox = spr->GetOx();
-				fbs.oy = spr->GetOy();
-				fbs.render_ox = spr->GetRenderOx();
-				fbs.render_oy = spr->GetRenderOy();
-				fbs.src_rect = spr->GetSrcRect();
-				fbs.sprite_rect = spr->GetSpriteRect();
-				fbs.zoom_x = spr->GetZoomX();
-				fbs.zoom_y = spr->GetZoomY();
-				fbs.angle = spr->GetAngle();
-				fbs.flip_x = spr->GetFlipX();
-				fbs.flip_y = spr->GetFlipY();
-				fbs.bush_depth = 0;
-				fbs.opacity_top = spr->GetOpacity(0);
-				fbs.opacity_bottom = spr->GetOpacity(1);
-				fbs.blend_type = spr->GetBlendType();
-				fbs.blend_color = spr->GetBlendColor();
-				fbs.tone = spr->GetTone();
-				fbs.flash_effect = spr->GetFlashEffect();
-				fbs.waver_depth = spr->GetWaverDepth();
-				fbs.waver_phase = spr->GetWaverPhase();
-				fbs.z = spr->GetZ();
-				// Use visible=true since we know it should be displayed
-				fbs.visible = true;
-				fbs.dirty = spr->GetDirty();
-				// Store the nametag text and system name for rendering
-				fbs.nametag_text = mp_char->GetNametag();
-				fbs.system_name = mp_char->GetSystem();
-				fbs.resource_type = FrameBufferSprite::ResourceType::Nametag;
-				Output::Debug("[FrameCapture] Captured nametag: text='{}', system='{}', z={}, x={}, y={}, visible={}",
-					fbs.nametag_text, fbs.system_name, fbs.z, fbs.x, fbs.y, fbs.visible);
-				fb.sprites.push_back(fbs);
+			if (Settings::drawOtherNametags && mp_char->IsConfirmed() && mp_char->IsVisible()) {
+				capture_nametag(mp_char->nametag_sprite.get(), mp_char->GetNametag(), mp_char->GetSystem());
 			}
 		}
 	}

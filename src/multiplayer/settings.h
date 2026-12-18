@@ -73,4 +73,14 @@ namespace Settings
 
 	// Applies an action to an item, mutating and persisting its value.
 	ActionResult HandleAction(const SettingItem& item, Input::InputButton action);
+
+	// Language synchronization with the hosting website (en, es, ru).
+	void SetLanguage(const std::string& lang);
+	const std::string& GetLanguage();
+	void SyncLanguage();
+
+	// Localized display strings for a setting item (falling back to English).
+	std::string GetItemName(const SettingItem& item);
+	std::string GetItemHelp(const SettingItem& item);
+	std::string GetSwitchText(bool value);
 }

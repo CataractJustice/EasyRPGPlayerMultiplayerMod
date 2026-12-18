@@ -160,6 +160,48 @@ void stopTrackingPlayer(const std::string& userId64)
 	trackerRenderer->Untrack(userId);
 }
 
+void setLanguage(const std::string& lang)
+{
+	Settings::SetLanguage(lang);
+}
+
+void mutePlayerById(const std::string& userId64)
+{
+	uint64_t userId = strToUserId(userId64);
+	if(userId == 0) return;
+	mutePlayer(userId);
+}
+
+void unmutePlayerById(const std::string& userId64)
+{
+	uint64_t userId = strToUserId(userId64);
+	if(userId == 0) return;
+	unmutePlayer(userId);
+}
+
+void setMutedPlayers(const std::string& userIdsCsv)
+{
+	clearMutedPlayers();
+	size_t start = 0;
+	while(start < userIdsCsv.size())
+	{
+		size_t end = userIdsCsv.find(',', start);
+		if(end == std::string::npos)
+		{
+			end = userIdsCsv.size();
+		}
+		if(end > start)
+		{
+			uint64_t userId = strToUserId(userIdsCsv.substr(start, end - start));
+			if(userId != 0)
+			{
+				mutePlayer(userId);
+			}
+		}
+		start = end + 1;
+	}
+}
+
 EMSCRIPTEN_BINDINGS(my_module) {
     emscripten::function("sendName", &sendName);
     emscripten::function("sendChatMessage", &sendChatMessage);
@@ -191,5 +233,9 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("getPlayerFacing", &getPlayerFacing);
 	emscripten::function("startTrackingPlayer", &startTrackingPlayer);
 	emscripten::function("stopTrackingPlayer", &stopTrackingPlayer);
+	emscripten::function("setLanguage", &setLanguage);
+	emscripten::function("mutePlayer", &mutePlayerById);
+	emscripten::function("unmutePlayer", &unmutePlayerById);
+	emscripten::function("setMutedPlayers", &setMutedPlayers);
 }
 #endif

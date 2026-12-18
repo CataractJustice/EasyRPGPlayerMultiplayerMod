@@ -1,5 +1,7 @@
 #include "settings.h"
 #include <algorithm>
+#include <cctype>
+#include <unordered_map>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -143,5 +145,135 @@ namespace Settings
 			return (item.action && item.action(action)) ? ActionResult::Handled : ActionResult::Buzzer;
 		}
 		return ActionResult::Handled;
+	}
+
+	namespace {
+		struct SettingTranslation {
+			const char* name;
+			const char* help;
+		};
+
+		std::string currentLanguage = "en";
+
+		std::string NormalizeLanguage(const std::string& lang) {
+			std::string code;
+			for (char c : lang) {
+				if (c == '-' || c == '_') break;
+				code.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+			}
+			if (code == "es" || code == "ru") {
+				return code;
+			}
+			return "en";
+		}
+
+		const std::unordered_map<std::string, std::unordered_map<std::string, SettingTranslation>>& GetTranslations() {
+			static const std::unordered_map<std::string, std::unordered_map<std::string, SettingTranslation>> translations = {
+				{ "es", {
+					{ "SFX sync", { "Sincronizar SFX", "Te permite oír los efectos de sonido de otros jugadores" } },
+					{ "Player collision", { "Colisión de jugadores", "Impide que tu personaje atraviese a otros jugadores" } },
+					{ "SFX distance", { "Distancia de SFX", "Distancia máxima a la que puedes oír a otros jugadores" } },
+					{ "SFX volume", { "Volumen de SFX", "Volumen de los efectos de sonido de otros jugadores" } },
+					{ "Event movement synchronisation", { "Sincronizar movimiento NPC", "Permite que tú y otros jugadores vean los NPC en el mismo lugar" } },
+					{ "Own nametag", { "Nombre propio", "Te permite ver tu propio nombre" } },
+					{ "Nametags", { "Nombres de jugadores", "Te permite ver los nombres de los jugadores en el juego" } },
+					{ "Nametags system sync", { "Color de sistema en nombres", "Muestra los nombres con los colores del sistema de cada jugador" } },
+					{ "Reconnect", { "Reconectar", "Desconectarse, limpiar jugadores y conectar de nuevo" } },
+					{ "Chat bubbles", { "Burbujas de chat", "Muestra los mensajes sobre los jugadores que los enviaron" } },
+					{ "Typing status animation", { "Animación de escritura", "Muestra puntos animados al escribir y comparte tu estado" } },
+					{ "Chat bubble show frames", { "Duración de burbuja (frames)", "Cuánto tiempo permanece la burbuja antes de desvanecerse" } },
+					{ "Chat bubble fade frames", { "Desvanecido burbuja (frames)", "Cuánto tarda en desvanecerse la burbuja de chat" } },
+					{ "Chat bubble float speed", { "Velocidad de burbuja", "Qué tan rápido sube la burbuja de chat" } },
+					{ "Chat bubble max length", { "Longitud máx. de burbuja", "Máximo de caracteres por burbuja antes de recortar" } },
+					{ "Chat bubble max line length", { "Ancho máx. línea burbuja", "Máximo de caracteres por línea antes del salto de línea" } },
+					{ "Join messages", { "Mensajes de conexión", "Muestra avisos cuando otros jugadores se conectan al juego" } },
+					{ "Offscreen arrows", { "Flechas fuera de pantalla", "Muestra flechas en los bordes hacia jugadores fuera de pantalla" } }
+				} },
+				{ "ru", {
+					{ "SFX sync", { "Синхр. звуков (SFX)", "Позволяет слышать звуковые эффекты других игроков" } },
+					{ "Player collision", { "Столкновение игроков", "Не даёт вашему персонажу проходить сквозь других игроков" } },
+					{ "SFX distance", { "Дальность звуков", "Максимальная дистанция слышимости звуков игроков" } },
+					{ "SFX volume", { "Громкость звуков", "Громкость звуковых эффектов других игроков" } },
+					{ "Event movement synchronisation", { "Синхр. движения NPC", "Вы и другие игроки видите NPC в одних и тех же местах" } },
+					{ "Own nametag", { "Своё имя", "Позволяет видеть своё имя над персонажем" } },
+					{ "Nametags", { "Имена игроков", "Позволяет видеть имена игроков в игре" } },
+					{ "Nametags system sync", { "Цвета системы в именах", "Отображать имена с цветами системной темы каждого игрока" } },
+					{ "Reconnect", { "Переподключиться", "Отключиться, очистить игроков и подключиться снова" } },
+					{ "Chat bubbles", { "Облачка чата", "Показывать сообщения над отправившими их игроками" } },
+					{ "Typing status animation", { "Анимация набора текста", "Показывать точки при наборе текста и делиться своим статусом" } },
+					{ "Chat bubble show frames", { "Показ облачка (кадры)", "Как долго облачко чата остаётся видимым до исчезновения" } },
+					{ "Chat bubble fade frames", { "Затухание облачка (кадры)", "Сколько кадров занимает затухание облачка чата" } },
+					{ "Chat bubble float speed", { "Скорость всплытия облачка", "С какой скоростью облачко чата всплывает вверх" } },
+					{ "Chat bubble max length", { "Макс. длина облачка", "Максимум символов в облачке чата до обрезки" } },
+					{ "Chat bubble max line length", { "Макс. длина строки облачка", "Максимум символов в строке облачка до переноса" } },
+					{ "Join messages", { "Сообщения о входе", "Показывать уведомления о подключении игроков к игре" } },
+					{ "Offscreen arrows", { "Стрелки за экраном", "Показывать стрелки у краёв экрана к игрокам вне экрана" } }
+				} }
+			};
+			return translations;
+		}
+
+		const SettingTranslation* FindTranslation(const std::string& key) {
+			const auto& all = GetTranslations();
+			auto langIt = all.find(currentLanguage);
+			if (langIt == all.end()) {
+				return nullptr;
+			}
+			auto itemIt = langIt->second.find(key);
+			if (itemIt == langIt->second.end()) {
+				return nullptr;
+			}
+			return &itemIt->second;
+		}
+	}
+
+	void SetLanguage(const std::string& lang) {
+		currentLanguage = NormalizeLanguage(lang);
+	}
+
+	const std::string& GetLanguage() {
+		return currentLanguage;
+	}
+
+	void SyncLanguage() {
+#ifdef __EMSCRIPTEN__
+		const char* lang = emscripten_run_script_string(
+			"(function(){"
+			"try{"
+			"if(window.parent&&window.parent.EasyRPGMultiplayer&&typeof window.parent.EasyRPGMultiplayer.getLanguage==='function'){"
+			"var l=window.parent.EasyRPGMultiplayer.getLanguage();if(l)return l;"
+			"}"
+			"}catch(e){}"
+			"try{var s=window.localStorage.getItem('site-language');if(s)return s;}catch(e){}"
+			"try{if(window.parent&&window.parent.document&&window.parent.document.documentElement&&window.parent.document.documentElement.lang)return window.parent.document.documentElement.lang;}catch(e){}"
+			"return 'en';"
+			"})()"
+		);
+		SetLanguage(lang ? lang : "en");
+#endif
+	}
+
+	std::string GetItemName(const SettingItem& item) {
+		if (const SettingTranslation* tr = FindTranslation(item.name)) {
+			return tr->name;
+		}
+		return item.name;
+	}
+
+	std::string GetItemHelp(const SettingItem& item) {
+		if (const SettingTranslation* tr = FindTranslation(item.name)) {
+			return tr->help;
+		}
+		return item.help;
+	}
+
+	std::string GetSwitchText(bool value) {
+		if (currentLanguage == "es") {
+			return value ? "[SÍ]" : "[NO]";
+		}
+		if (currentLanguage == "ru") {
+			return value ? "[ВКЛ]" : "[ВЫКЛ]";
+		}
+		return value ? "[ON]" : "[OFF]";
 	}
 }

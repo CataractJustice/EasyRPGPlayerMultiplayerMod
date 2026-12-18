@@ -344,6 +344,10 @@ void HandleDataPacket(unsigned char* packetData, int byteLength)
 			#endif
 			return;
 		}
+		if(isPlayerMuted(msg.ownerId))
+		{
+			return;
+		}
 		bool isGlobal = msg.scope == DataPacketScope::game;
 		std::string author = dataOwnerCharacter.get() ? dataOwnerCharacter->GetNametag() : std::string(msg.nametag);
 		// The message replaces the typing bubble

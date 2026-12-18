@@ -33,5 +33,6 @@ namespace Game_Multiplayer
 
 		std::unique_ptr<Window_Multiplayer> settings_window;
 		std::unique_ptr<Window_Help> help_window;
+		std::string last_language;
 	};
 } // namespace Game_Multiplayer

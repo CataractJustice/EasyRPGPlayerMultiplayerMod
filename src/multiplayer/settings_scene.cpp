@@ -23,7 +23,7 @@ namespace Game_Multiplayer {
 		std::string GetRightText(const Settings::SettingItem& item) {
 			switch (item.type) {
 			case Settings::SettingType::Switch:
-				return (item.boolTarget && *item.boolTarget) ? "[ON]" : "[OFF]";
+				return Settings::GetSwitchText(item.boolTarget && *item.boolTarget);
 			case Settings::SettingType::Range:
 				return item.intTarget ? std::to_string(*item.intTarget) : "";
 			default:
@@ -48,7 +48,7 @@ namespace Game_Multiplayer {
 		this->UpdateHelpFn = [this](Window_Help& win, int index) {
 			const auto& items = Settings::GetItems();
 			if (index >= 0 && index < static_cast<int>(items.size())) {
-				win.SetText(items[index].help);
+				win.SetText(Settings::GetItemHelp(items[index]));
 			} else {
 				win.SetText("");
 			}
@@ -78,7 +78,7 @@ namespace Game_Multiplayer {
 		const auto& items = Settings::GetItems();
 		const Settings::SettingItem& item = items[i];
 		contents->ClearRect(Rect(0, menu_item_height * i, contents->GetWidth() - 0, menu_item_height));
-		contents->TextDraw(0, menu_item_height * i + menu_item_height / 8, Font::SystemColor::ColorDefault, item.name);
+		contents->TextDraw(0, menu_item_height * i + menu_item_height / 8, Font::SystemColor::ColorDefault, Settings::GetItemName(item));
 		contents->TextDraw(GetWidth() - 16, menu_item_height * i + menu_item_height / 8, GetRightColor(item), GetRightText(item), Text::AlignRight);
 	}
 
@@ -99,12 +99,19 @@ namespace Game_Multiplayer {
 	}
 
 	void Scene_MultiplayerSettings::Start() {
+		Settings::SyncLanguage();
+		last_language = Settings::GetLanguage();
 		settings_window.reset(new Window_Multiplayer(0, 32, SCREEN_TARGET_WIDTH, SCREEN_TARGET_HEIGHT - 32));
 		help_window.reset(new Window_Help(0, 0, SCREEN_TARGET_WIDTH, 32));
 		settings_window->SetHelpWindow(help_window.get());
 		settings_window->Refresh();
 	}
 	void Scene_MultiplayerSettings::vUpdate() {
+		if (Settings::GetLanguage() != last_language) {
+			last_language = Settings::GetLanguage();
+			settings_window->Refresh();
+			settings_window->UpdateHelp();
+		}
 		settings_window->Update();
 		help_window->Update();
 
