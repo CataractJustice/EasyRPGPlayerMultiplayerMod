@@ -193,6 +193,7 @@ void MultiplayerUpdate()
 	MultiplayerCharacter::UpdateCharacters();
 	NpcSync::update();
 	updateOwnNametag();
+	updateMapInfoDisplay();
 	UpdateOwnTextBubbles();
 	UpdateOwnTyping();
 	Chat_Integrated::update();

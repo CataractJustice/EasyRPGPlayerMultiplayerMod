@@ -9,6 +9,7 @@
 #include "packets/chatmsgpacket.h"
 #include "packets/spritepacket.h"
 #include "packets/customframespacket.h"
+#include <algorithm>
 #include <charconv>
 #include <unordered_set>
 #include <vector>
@@ -18,10 +19,15 @@
 #include <emscripten/websocket.h>
 #endif
 #include "sprite.h"
+#include "bitmap.h"
+#include "font.h"
+#include "text.h"
 #include "game_player.h"
 #include "main_data.h"
 #include "drawable_mgr.h"
 #include "scene_map.h"
+#include "scene.h"
+#include "game_map.h"
 #include "game_system.h"
 #include "game_screen.h"
 #include "nametags.h"
@@ -51,6 +57,82 @@ RecentSpriteList seenGameSprites;
 
 std::unique_ptr<Sprite> own_nametag_sprite;
 Nametags::Fade own_nametag_fade;
+
+namespace {
+	std::unique_ptr<Sprite> map_info_sprite;
+	std::string map_info_text;
+}
+
+void updateMapInfoDisplay()
+{
+	if (!Settings::mapInfoDisplay || !Main_Data::game_player) {
+		if (map_info_sprite) {
+			map_info_sprite->SetVisible(false);
+		}
+		return;
+	}
+
+	auto scene_map = Scene::Find(Scene::SceneType::Map);
+	if (!scene_map) {
+		return;
+	}
+	if (!map_info_sprite) {
+		auto old_list = &DrawableMgr::GetLocalList();
+		DrawableMgr::SetLocalList(&scene_map->GetDrawableList());
+		map_info_sprite = std::make_unique<Sprite>();
+		DrawableMgr::SetLocalList(old_list);
+		map_info_sprite->SetZ(Priority_Overlay);
+		map_info_sprite->SetX(4);
+		map_info_sprite->SetY(4);
+		map_info_sprite->SetOx(0);
+		map_info_sprite->SetOy(0);
+	}
+
+	const std::string text = "map id: " + std::to_string(Game_Map::GetMapId()) +
+		"\ntile: " + std::to_string(Main_Data::game_player->GetX()) +
+		", " + std::to_string(Main_Data::game_player->GetY());
+	if (map_info_text == text) {
+		map_info_sprite->SetVisible(true);
+		return;
+	}
+	map_info_sprite->SetVisible(false);
+
+	const size_t newline = text.find('\n');
+	const std::string first_line = text.substr(0, newline);
+	const std::string second_line = text.substr(newline + 1);
+	FontRef font = Font::Tiny();
+	if (!font) {
+		return;
+	}
+	const Rect first_size = Text::GetSize(*font, first_line);
+	const Rect second_size = Text::GetSize(*font, second_line);
+	const int width = std::max(first_size.width, second_size.width);
+	const int line_height = std::max(first_size.height, second_size.height);
+	constexpr int padding = 2;
+	constexpr int line_spacing = 1;
+	BitmapRef bitmap = Bitmap::Create(width + padding * 2,
+		line_height * 2 + line_spacing + padding * 2, Color(0, 0, 0, 0));
+	if (!bitmap) {
+		return;
+	}
+
+	for (int line = 0; line < 2; ++line) {
+		const std::string& line_text = line == 0 ? first_line : second_line;
+		const int y = padding + line * (line_height + line_spacing);
+		for (int offset_y = -1; offset_y <= 1; ++offset_y) {
+			for (int offset_x = -1; offset_x <= 1; ++offset_x) {
+				if (offset_x != 0 || offset_y != 0) {
+					Text::Draw(*bitmap, padding + offset_x, y + offset_y,
+						*font, Color(0, 0, 0, 255), line_text);
+				}
+			}
+		}
+		Text::Draw(*bitmap, padding, y, *font, Color(255, 255, 255, 255), line_text);
+	}
+	map_info_sprite->SetBitmap(bitmap);
+	map_info_sprite->SetVisible(true);
+	map_info_text = text;
+}
 
 const std::string& getClientUsername()
 {

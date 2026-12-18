@@ -31,6 +31,7 @@ namespace Settings
 	extern int maxChatBubbleWidthBeforeWrapping;
 	extern bool joinMessages;
 	extern bool offscreenArrows;
+	extern bool mapInfoDisplay;
 
 	enum class SettingType { Switch, Range, Action };
 

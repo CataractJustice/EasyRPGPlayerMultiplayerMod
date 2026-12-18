@@ -24,6 +24,7 @@ namespace Settings
 	bool typingStatusAnimation = true;
 	bool joinMessages = true;
 	bool offscreenArrows = true;
+	bool mapInfoDisplay = false;
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
 	int chatBubbleFloatSpeed = 4;
@@ -110,7 +111,8 @@ namespace Settings
 			{ "Chat bubble max length", "Max characters per chat bubble before truncating", SettingType::Range, nullptr, &maxChatBubbleLength, 16, 512, 8 },
 			{ "Chat bubble max line length", "Max characters per chat bubble line before wrapping", SettingType::Range, nullptr, &maxChatBubbleWidthBeforeWrapping, 16, 256, 8 },
 			{ "Join messages", "Show info messages about players connecting to the game", SettingType::Switch, &joinMessages},
-			{ "Offscreen arrows", "Show arrows at screen edges pointing to offscreen players", SettingType::Switch, &offscreenArrows }
+			{ "Offscreen arrows", "Show arrows at screen edges pointing to offscreen players", SettingType::Switch, &offscreenArrows },
+			{ "Map and tile info", "Show the current map ID and your tile coordinates", SettingType::Switch, &mapInfoDisplay }
 		};
 		return items;
 	}
@@ -187,7 +189,8 @@ namespace Settings
 					{ "Chat bubble max length", { "Longitud máx. de burbuja", "Máximo de caracteres por burbuja antes de recortar" } },
 					{ "Chat bubble max line length", { "Ancho máx. línea burbuja", "Máximo de caracteres por línea antes del salto de línea" } },
 					{ "Join messages", { "Mensajes de conexión", "Muestra avisos cuando otros jugadores se conectan al juego" } },
-					{ "Offscreen arrows", { "Flechas fuera de pantalla", "Muestra flechas en los bordes hacia jugadores fuera de pantalla" } }
+					{ "Offscreen arrows", { "Flechas fuera de pantalla", "Muestra flechas en los bordes hacia jugadores fuera de pantalla" } },
+					{ "Map and tile info", { "Información de mapa y casilla", "Muestra el ID del mapa actual y tus coordenadas de casilla" } }
 				} },
 				{ "ru", {
 					{ "SFX sync", { "Синхр. звуков (SFX)", "Позволяет слышать звуковые эффекты других игроков" } },
@@ -207,7 +210,8 @@ namespace Settings
 					{ "Chat bubble max length", { "Макс. длина облачка", "Максимум символов в облачке чата до обрезки" } },
 					{ "Chat bubble max line length", { "Макс. длина строки облачка", "Максимум символов в строке облачка до переноса" } },
 					{ "Join messages", { "Сообщения о входе", "Показывать уведомления о подключении игроков к игре" } },
-					{ "Offscreen arrows", { "Стрелки за экраном", "Показывать стрелки у краёв экрана к игрокам вне экрана" } }
+					{ "Offscreen arrows", { "Стрелки за экраном", "Показывать стрелки у краёв экрана к игрокам вне экрана" } },
+					{ "Map and tile info", { "Информация о карте и клетке", "Показывать ID карты и координаты вашей клетки" } }
 				} }
 			};
 			return translations;

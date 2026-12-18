@@ -575,6 +575,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/multiplayer/nametagscache.cpp
 	src/multiplayer/playertracker.h
 	src/multiplayer/playertracker.cpp
+	src/multiplayer/teleport_finder.h
+	src/multiplayer/teleport_finder.cpp
 )
 
 # Multiplayer mod

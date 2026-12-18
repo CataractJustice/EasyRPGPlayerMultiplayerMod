@@ -26,6 +26,7 @@ void setShouldDisplayNametags(bool value);
 void updateOwnNametag();
 void updateOwnNametagBitmap();
 void resetOwnNametag();
+void updateMapInfoDisplay();
 
 bool hasCustomSprite();
 void setCustomSprite(const std::string& sheet, int index);
