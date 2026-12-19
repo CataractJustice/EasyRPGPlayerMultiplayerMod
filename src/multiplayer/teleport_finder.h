@@ -85,11 +85,26 @@ std::vector<ActiveTeleport> GetActiveSameMapTeleports();
 /** Visits same-map teleports without allocating a result vector. */
 void GetActiveSameMapTeleports(ActiveTeleportCallback callback, void* context);
 
+/** Visits active teleports without allocating a result vector. */
+void GetActiveTeleports(ActiveTeleportCallback callback, void* context);
+
 /** Updates a location name received from the frontend's maps.json index. */
 void SetMapLocationName(int map_id, const std::string& location_name);
 
 /** Updates the visible location labels for this frame. */
 void UpdateTeleportDirections();
+
+/** Returns the event IDs currently represented by visible teleport labels as JSON. */
+std::string GetTeleportPathTargets();
+
+/** Selects a visible teleport label as the path target. */
+std::string SetTeleportPathTarget(int event_id);
+
+/** Hides and clears the current teleport path. */
+void ClearTeleportPath();
+
+/** Refreshes the selected path when its map, target, or player position changes. */
+void UpdateTeleportPath();
 
 /** Removes labels owned by the current map scene. */
 void ClearTeleportDirections();

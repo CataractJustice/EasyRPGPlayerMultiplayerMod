@@ -233,6 +233,9 @@ EMSCRIPTEN_BINDINGS(my_module) {
 	emscripten::function("toggleChatGlobalVisibility", &Chat_Integrated::toggleGlobalChat);
 	emscripten::function("getSystemGraphicName", &getSystemGraphicName);
 	emscripten::function("setTeleportLocationName", &setTeleportLocationName);
+	emscripten::function("getTeleportPathTargets", &Multiplayer::GetTeleportPathTargets);
+	emscripten::function("setTeleportPathTarget", &Multiplayer::SetTeleportPathTarget);
+	emscripten::function("clearTeleportPath", &Multiplayer::ClearTeleportPath);
 	emscripten::function("notifyOwnTyping", &NotifyOwnTyping);
 	emscripten::function("stopOwnTyping", &StopOwnTyping);
 	emscripten::function("releaseGameKeys", &releaseGameKeys);

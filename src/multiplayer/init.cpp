@@ -193,6 +193,7 @@ void MultiplayerUpdate()
 	//NpcSync::updateOwnCover();
 	MultiplayerCharacter::UpdateCharacters();
 	Multiplayer::UpdateTeleportDirections();
+	Multiplayer::UpdateTeleportPath();
 	NpcSync::update();
 	updateOwnNametag();
 	updateMapInfoDisplay();
