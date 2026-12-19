@@ -45,7 +45,13 @@ struct ActiveTeleport {
 	int event_screen_y = 0;
 	/** Map ID the player is teleported to. */
 	int target_map_id = 0;
+	/** Destination X position in tiles. */
+	int target_x = 0;
+	/** Destination Y position in tiles. */
+	int target_y = 0;
 };
+
+using ActiveTeleportCallback = void (*)(const ActiveTeleport&, void*);
 
 /**
  * Gets a list of currently active teleports to a different map.
@@ -56,6 +62,28 @@ struct ActiveTeleport {
  * @return vector of ActiveTeleport items.
  */
 std::vector<ActiveTeleport> GetActiveTeleports();
+
+/** Builds shortest walking distances from a tile using the fixed path buffer. */
+void BuildPaths(int x, int y);
+
+/**
+ * Returns the stored path distance for a tile, wrapping coordinates by map size.
+ * Unreachable tiles return the maximum uint32_t value.
+ */
+uint32_t GetPathDistance(int tileX, int tileY);
+
+/** Returns whether the player can enter a tile from at least one direction. */
+bool IsPassableByPlayer(int x, int y);
+
+/**
+ * Gets active teleports whose destination is on the current map.
+ *
+ * @return vector of ActiveTeleport items.
+ */
+std::vector<ActiveTeleport> GetActiveSameMapTeleports();
+
+/** Visits same-map teleports without allocating a result vector. */
+void GetActiveSameMapTeleports(ActiveTeleportCallback callback, void* context);
 
 /** Updates a location name received from the frontend's maps.json index. */
 void SetMapLocationName(int map_id, const std::string& location_name);

@@ -37,7 +37,9 @@
 #include "text.h"
 #include "utils.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <map>
 #include <memory>
@@ -46,6 +48,36 @@
 #include <string_view>
 
 namespace {
+
+constexpr size_t kPathBufferSize = 500 * 500;
+constexpr uint32_t kUnreachablePathDistance = std::numeric_limits<uint32_t>::max();
+constexpr uint32_t kQueuedTileFlag = 0x80000000u;
+constexpr uint32_t kQueueEnd = 0x3fffffffu;
+constexpr uint32_t kQueueIndexMask = 0x3fffffffu;
+
+struct PathBuffer {
+	std::array<uint32_t, kPathBufferSize> values;
+
+	PathBuffer() {
+		values.fill(kUnreachablePathDistance);
+	}
+};
+
+PathBuffer path_buffer;
+
+template <typename Callback>
+void ForEachNeighbor(int x, int y, Callback&& callback) {
+	constexpr int offsets_x[] = { 0, 1, 0, -1 };
+	constexpr int offsets_y[] = { -1, 0, 1, 0 };
+	for (size_t direction = 0; direction < 4; ++direction) {
+		int neighbor_x = Game_Map::RoundX(x + offsets_x[direction]);
+		int neighbor_y = Game_Map::RoundY(y + offsets_y[direction]);
+		if (!Game_Map::IsValid(neighbor_x, neighbor_y)) {
+			continue;
+		}
+		callback(neighbor_x, neighbor_y);
+	}
+}
 
 struct TeleportDirectionLabel {
 	std::unique_ptr<Nametags::NametagSprite> sprite;
@@ -240,8 +272,218 @@ void PlaceLabel(TeleportDirectionLabel& label, const TeleportGroup& group) {
 
 namespace Multiplayer {
 
-std::vector<ActiveTeleport> GetActiveTeleports() {
-	std::vector<ActiveTeleport> teleports;
+namespace {
+
+bool IsTeleportSourceAt(int x, int y) {
+	struct Search {
+		int x;
+		int y;
+		bool found = false;
+	} search{ x, y };
+
+	GetActiveSameMapTeleports([](const ActiveTeleport& teleport, void* context) {
+		auto& search = *static_cast<Search*>(context);
+		if (Game_Map::RoundX(teleport.event_x) == search.x
+			&& Game_Map::RoundY(teleport.event_y) == search.y) {
+			search.found = true;
+		}
+	}, &search);
+	return search.found;
+}
+
+bool IsPathTilePassable(int x, int y) {
+	return IsPassableByPlayer(x, y) || IsTeleportSourceAt(x, y);
+}
+
+void EnqueuePathIndex(size_t index, size_t& queue_head, size_t& queue_tail) {
+	path_buffer.values[index] = kQueuedTileFlag | kQueueEnd;
+	if (queue_tail == kPathBufferSize) {
+		queue_head = index;
+	} else {
+		path_buffer.values[queue_tail] = kQueuedTileFlag | static_cast<uint32_t>(index);
+	}
+	queue_tail = index;
+}
+
+struct TeleportPathContext {
+	int x;
+	int y;
+	int map_width;
+	size_t* queue_head = nullptr;
+	size_t* queue_tail = nullptr;
+	uint32_t* distance = nullptr;
+};
+
+void AddTeleportDistance(const ActiveTeleport& teleport, void* context) {
+	auto& path = *static_cast<TeleportPathContext*>(context);
+	if (Game_Map::RoundX(teleport.target_x) != path.x
+		|| Game_Map::RoundY(teleport.target_y) != path.y) {
+		return;
+	}
+
+	const int source_x = Game_Map::RoundX(teleport.event_x);
+	const int source_y = Game_Map::RoundY(teleport.event_y);
+	if (!Game_Map::IsValid(source_x, source_y)) {
+		return;
+	}
+	const size_t source_index = static_cast<size_t>(source_x + source_y * path.map_width);
+	const uint32_t source_distance = path_buffer.values[source_index];
+	if (source_distance < kQueuedTileFlag) {
+		*path.distance = std::min(*path.distance, source_distance + 1);
+	}
+}
+
+void AddTeleportDestination(const ActiveTeleport& teleport, void* context) {
+	auto& path = *static_cast<TeleportPathContext*>(context);
+	if (Game_Map::RoundX(teleport.event_x) != path.x
+		|| Game_Map::RoundY(teleport.event_y) != path.y) {
+		return;
+	}
+
+	const int target_x = Game_Map::RoundX(teleport.target_x);
+	const int target_y = Game_Map::RoundY(teleport.target_y);
+	if (!Game_Map::IsValid(target_x, target_y)
+		|| !IsPathTilePassable(target_x, target_y)) {
+		return;
+	}
+
+	const size_t target_index = static_cast<size_t>(target_x + target_y * path.map_width);
+	if (path_buffer.values[target_index] != kUnreachablePathDistance) {
+		return;
+	}
+	EnqueuePathIndex(target_index, *path.queue_head, *path.queue_tail);
+}
+
+} // namespace
+
+bool IsPassableByPlayer(int x, int y) {
+	if (!Main_Data::game_player) {
+		return false;
+	}
+
+	x = Game_Map::RoundX(x);
+	y = Game_Map::RoundY(y);
+	if (!Game_Map::IsValid(x, y)) {
+		return false;
+	}
+
+	for (const Game_Event& event : Game_Map::GetEvents()) {
+		const lcf::rpg::EventPage* page = event.GetActivePage();
+		if (!page || !event.IsActive() || event.GetThrough() || event.IsFlying()
+			|| !event.IsInPosition(x, y)) {
+			continue;
+		}
+
+		const auto move_type = page->move_type;
+		if (move_type == lcf::rpg::EventPage::MoveType_random
+			|| move_type == lcf::rpg::EventPage::MoveType_toward
+			|| move_type == lcf::rpg::EventPage::MoveType_away) {
+			continue;
+		}
+
+		if (event.GetLayer() == Main_Data::game_player->GetLayer()) {
+			return false;
+		}
+	}
+
+	bool passable = false;
+	ForEachNeighbor(x, y, [&](int from_x, int from_y) {
+		if (!passable && Game_Map::CheckWay(
+			*Main_Data::game_player, from_x, from_y, x, y, false, {})) {
+			passable = true;
+		}
+	});
+	return passable;
+}
+
+void BuildPaths(int x, int y) {
+	path_buffer.values.fill(kUnreachablePathDistance);
+
+	const int map_width = Game_Map::GetTilesX();
+	const int map_height = Game_Map::GetTilesY();
+	if (map_width <= 0 || map_height <= 0
+		|| static_cast<size_t>(map_width) * static_cast<size_t>(map_height) > kPathBufferSize
+		|| !Main_Data::game_player) {
+		return;
+	}
+
+	x = Game_Map::RoundX(x);
+	y = Game_Map::RoundY(y);
+	if (!Game_Map::IsValid(x, y) || !IsPathTilePassable(x, y)) {
+		return;
+	}
+
+	const auto get_index = [map_width](int tile_x, int tile_y) {
+		return static_cast<size_t>(tile_x + tile_y * map_width);
+	};
+	const size_t start_index = get_index(x, y);
+	size_t queue_head = start_index;
+	size_t queue_tail = start_index;
+	path_buffer.values[start_index] = kQueuedTileFlag | kQueueEnd;
+
+	while (queue_head != kPathBufferSize) {
+		const size_t current_index = queue_head;
+		const uint32_t queue_link = path_buffer.values[current_index] & kQueueIndexMask;
+		queue_head = queue_link == kQueueEnd ? kPathBufferSize : queue_link;
+		if (queue_head == kPathBufferSize) {
+			queue_tail = kPathBufferSize;
+		}
+
+		const int current_x = static_cast<int>(current_index % map_width);
+		const int current_y = static_cast<int>(current_index / map_width);
+		uint32_t distance = 0;
+		if (current_index != start_index) {
+			distance = kUnreachablePathDistance;
+			ForEachNeighbor(current_x, current_y, [&](int neighbor_x, int neighbor_y) {
+				const uint32_t neighbor_distance = path_buffer.values[get_index(neighbor_x, neighbor_y)];
+				if (neighbor_distance < kQueuedTileFlag
+					&& Game_Map::CheckWay(
+						*Main_Data::game_player, neighbor_x, neighbor_y, current_x, current_y, false, {})) {
+					distance = std::min(distance, neighbor_distance + 1);
+				}
+			});
+			TeleportPathContext incoming_teleport{ current_x, current_y, map_width, nullptr, nullptr, &distance };
+			GetActiveSameMapTeleports(&AddTeleportDistance, &incoming_teleport);
+		}
+		path_buffer.values[current_index] = distance;
+
+		ForEachNeighbor(current_x, current_y, [&](int neighbor_x, int neighbor_y) {
+			const size_t neighbor_index = get_index(neighbor_x, neighbor_y);
+			if (path_buffer.values[neighbor_index] != kUnreachablePathDistance
+				|| !IsPathTilePassable(neighbor_x, neighbor_y)
+				|| !Game_Map::CheckWay(
+					*Main_Data::game_player, current_x, current_y, neighbor_x, neighbor_y, false, {})) {
+				return;
+			}
+
+			EnqueuePathIndex(neighbor_index, queue_head, queue_tail);
+		});
+
+		TeleportPathContext outgoing_teleport{ current_x, current_y, map_width, &queue_head, &queue_tail, nullptr };
+		GetActiveSameMapTeleports(&AddTeleportDestination, &outgoing_teleport);
+	}
+}
+
+uint32_t GetPathDistance(int tileX, int tileY) {
+	const int map_width = Game_Map::GetTilesX();
+	const int map_height = Game_Map::GetTilesY();
+	if (map_width <= 0 || map_height <= 0
+		|| static_cast<size_t>(map_width) * static_cast<size_t>(map_height) > kPathBufferSize) {
+		return kUnreachablePathDistance;
+	}
+
+	tileX = Utils::PositiveModulo(tileX, map_width);
+	tileY = Utils::PositiveModulo(tileY, map_height);
+	return path_buffer.values[static_cast<size_t>(tileX + tileY * map_width)];
+}
+
+namespace {
+
+void VisitActiveTeleports(bool same_map_only, ActiveTeleportCallback callback, void* context) {
+	if (!callback) {
+		return;
+	}
+	const int current_map_id = Game_Map::GetMapId();
 
 	const auto& events = Game_Map::GetEvents();
 	for (const Game_Event& event : events) {
@@ -263,14 +505,36 @@ std::vector<ActiveTeleport> GetActiveTeleports() {
 			teleport.event_screen_x = event.GetScreenX();
 			teleport.event_screen_y = event.GetScreenY();
 			teleport.target_map_id = com.parameters[0];
-			if (teleport.target_map_id != Game_Map::GetMapId()) {
-				teleports.push_back(teleport);
+			teleport.target_x = com.parameters[1];
+			teleport.target_y = com.parameters[2];
+			if ((teleport.target_map_id == current_map_id) == same_map_only) {
+				callback(teleport, context);
 			}
 			break;
 		}
 	}
+}
 
+void AppendActiveTeleport(const ActiveTeleport& teleport, void* context) {
+	static_cast<std::vector<ActiveTeleport>*>(context)->push_back(teleport);
+}
+
+} // namespace
+
+std::vector<ActiveTeleport> GetActiveTeleports() {
+	std::vector<ActiveTeleport> teleports;
+	VisitActiveTeleports(false, &AppendActiveTeleport, &teleports);
 	return teleports;
+}
+
+std::vector<ActiveTeleport> GetActiveSameMapTeleports() {
+	std::vector<ActiveTeleport> teleports;
+	VisitActiveTeleports(true, &AppendActiveTeleport, &teleports);
+	return teleports;
+}
+
+void GetActiveSameMapTeleports(ActiveTeleportCallback callback, void* context) {
+	VisitActiveTeleports(true, callback, context);
 }
 
 void SetMapLocationName(int map_id, const std::string& location_name) {
