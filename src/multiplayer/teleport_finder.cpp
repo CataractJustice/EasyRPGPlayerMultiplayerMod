@@ -54,6 +54,14 @@ struct TeleportDirectionLabel {
 	int height = 0;
 };
 
+struct TeleportGroup {
+	int label_id = 0;
+	int target_map_id = 0;
+	double screen_x = 0.0;
+	double screen_y = 0.0;
+	int top_screen_y = 0;
+};
+
 std::map<int, TeleportDirectionLabel> teleport_labels;
 std::map<int, std::string> map_location_names;
 int label_map_id = 0;
@@ -125,26 +133,93 @@ int GetClosestWrappedCoordinate(int coordinate, int origin, int map_size, bool l
 	return origin + Utils::PositiveModulo(delta + map_size / 2, map_size) - map_size / 2;
 }
 
-void PlaceLabel(TeleportDirectionLabel& label, const Multiplayer::ActiveTeleport& teleport) {
+int GetTileDistance(int first, int second, int map_size, bool loops) {
+	int distance = std::abs(first - second);
+	if (loops && map_size > 0) {
+		distance %= map_size;
+		distance = std::min(distance, map_size - distance);
+	}
+	return distance;
+}
+
+bool AreAdjacent(const Multiplayer::ActiveTeleport& first, const Multiplayer::ActiveTeleport& second) {
+	const int dx = GetTileDistance(first.event_x, second.event_x, Game_Map::GetTilesX(), Game_Map::LoopHorizontal());
+	const int dy = GetTileDistance(first.event_y, second.event_y, Game_Map::GetTilesY(), Game_Map::LoopVertical());
+	return dx <= 1 && dy <= 1;
+}
+
+std::vector<TeleportGroup> GroupAdjacentTeleports(
+	const std::vector<Multiplayer::ActiveTeleport>& teleports,
+	int player_x,
+	int player_y) {
+	std::vector<TeleportGroup> groups;
+	std::vector<bool> visited(teleports.size(), false);
+	const int map_width = Game_Map::GetTilesX() * TILE_SIZE;
+	const int map_height = Game_Map::GetTilesY() * TILE_SIZE;
+
+	for (size_t seed = 0; seed < teleports.size(); ++seed) {
+		if (visited[seed]) {
+			continue;
+		}
+
+		visited[seed] = true;
+		std::vector<size_t> pending = { seed };
+		TeleportGroup group;
+		group.label_id = teleports[seed].event_id;
+		group.target_map_id = teleports[seed].target_map_id;
+		int top_screen_y = std::numeric_limits<int>::max();
+		double total_x = 0.0;
+		double total_y = 0.0;
+
+		for (size_t current = 0; current < pending.size(); ++current) {
+			const Multiplayer::ActiveTeleport& teleport = teleports[pending[current]];
+			group.label_id = std::min(group.label_id, teleport.event_id);
+
+			const int screen_x = GetClosestWrappedCoordinate(
+				teleport.event_screen_x, player_x, map_width, Game_Map::LoopHorizontal());
+			const int screen_y = GetClosestWrappedCoordinate(
+				teleport.event_screen_y, player_y, map_height, Game_Map::LoopVertical());
+			total_x += screen_x;
+			total_y += screen_y;
+			top_screen_y = std::min(top_screen_y, screen_y);
+
+			for (size_t candidate = 0; candidate < teleports.size(); ++candidate) {
+				if (visited[candidate]
+					|| teleports[candidate].target_map_id != group.target_map_id
+					|| !AreAdjacent(teleport, teleports[candidate])) {
+					continue;
+				}
+				visited[candidate] = true;
+				pending.push_back(candidate);
+			}
+		}
+
+		const double count = static_cast<double>(pending.size());
+		group.screen_x = total_x / count;
+		group.screen_y = total_y / count;
+		group.top_screen_y = top_screen_y;
+		groups.push_back(group);
+	}
+
+	return groups;
+}
+
+void PlaceLabel(TeleportDirectionLabel& label, const TeleportGroup& group) {
 	const int screen_w = Player::screen_width;
 	const int screen_h = Player::screen_height;
-	const int player_x = Main_Data::game_player->GetScreenX();
-	const int player_y = Main_Data::game_player->GetScreenY();
-	const int event_x = GetClosestWrappedCoordinate(
-		teleport.event_screen_x, player_x, Game_Map::GetTilesX() * TILE_SIZE, Game_Map::LoopHorizontal());
-	const int event_y = GetClosestWrappedCoordinate(
-		teleport.event_screen_y, player_y, Game_Map::GetTilesY() * TILE_SIZE, Game_Map::LoopVertical());
+	const int event_x = static_cast<int>(std::lround(group.screen_x));
+	const int event_y = static_cast<int>(std::lround(group.screen_y));
 
 	if (!IsOffscreen(event_x, event_y)) {
 		label.sprite->SetX(std::clamp(event_x, label.width / 2 + 1, std::max(label.width / 2 + 1, screen_w - label.width / 2 - 1)));
-		label.sprite->SetY(std::clamp(event_y - 32 - 2, label.height + 1, std::max(label.height + 1, screen_h - 1)));
+		label.sprite->SetY(std::clamp(group.top_screen_y - 32 - 2, label.height + 1, std::max(label.height + 1, screen_h - 1)));
 		return;
 	}
 
 	const double center_x = screen_w * 0.5;
 	const double center_y = screen_h * 0.5;
-	const double dx = event_x - center_x;
-	const double dy = event_y - 32 - center_y;
+	const double dx = group.screen_x - center_x;
+	const double dy = group.screen_y - 32 - center_y;
 	if (dx == 0.0 && dy == 0.0) {
 		return;
 	}
@@ -228,10 +303,12 @@ void UpdateTeleportDirections() {
 	label_system_name = system_name;
 
 	const std::vector<ActiveTeleport> teleports = GetActiveTeleports();
-	std::set<int> active_event_ids;
-	for (const ActiveTeleport& teleport : teleports) {
-		const std::string text = GetTeleportDestinationName(teleport.target_map_id);
-		auto [it, inserted] = teleport_labels.try_emplace(teleport.event_id);
+	const std::vector<TeleportGroup> groups = GroupAdjacentTeleports(
+		teleports, Main_Data::game_player->GetScreenX(), Main_Data::game_player->GetScreenY());
+	std::set<int> active_label_ids;
+	for (const TeleportGroup& group : groups) {
+		const std::string text = GetTeleportDestinationName(group.target_map_id);
+		auto [it, inserted] = teleport_labels.try_emplace(group.label_id);
 		TeleportDirectionLabel& label = it->second;
 		if (inserted) {
 			label.sprite = std::make_unique<Nametags::NametagSprite>();
@@ -239,15 +316,15 @@ void UpdateTeleportDirections() {
 		if (inserted || label.text != text || system_changed) {
 			SetLabelBitmap(label, text, system_name);
 		}
-		active_event_ids.insert(teleport.event_id);
+		active_label_ids.insert(group.label_id);
 		label.sprite->SetVisible(true);
 		label.sprite->SetZ(Priority_Maximum - 1);
 		label.sprite->SetTone(Main_Data::game_screen->GetTone());
-		PlaceLabel(label, teleport);
+		PlaceLabel(label, group);
 	}
 
 	for (auto it = teleport_labels.begin(); it != teleport_labels.end();) {
-		if (active_event_ids.find(it->first) == active_event_ids.end()) {
+		if (active_label_ids.find(it->first) == active_label_ids.end()) {
 			it = teleport_labels.erase(it);
 		} else {
 			++it;
