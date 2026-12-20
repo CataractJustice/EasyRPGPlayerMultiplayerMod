@@ -194,6 +194,7 @@ void MultiplayerUpdate()
 	MultiplayerCharacter::UpdateCharacters();
 	Multiplayer::UpdateTeleportDirections();
 	Multiplayer::UpdateTeleportPath();
+	Multiplayer::UpdatePathDebugOverlay();
 	NpcSync::update();
 	updateOwnNametag();
 	updateMapInfoDisplay();

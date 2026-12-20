@@ -63,7 +63,10 @@ using ActiveTeleportCallback = void (*)(const ActiveTeleport&, void*);
  */
 std::vector<ActiveTeleport> GetActiveTeleports();
 
-/** Builds shortest walking distances from a tile using the fixed path buffer. */
+/**
+ * Builds shortest distances from every reachable tile to the supplied target
+ * tile, including same-map teleport shortcuts, using the fixed path buffer.
+ */
 void BuildPaths(int x, int y);
 
 /**
@@ -94,17 +97,23 @@ void SetMapLocationName(int map_id, const std::string& location_name);
 /** Updates the visible location labels for this frame. */
 void UpdateTeleportDirections();
 
-/** Returns the event IDs currently represented by visible teleport labels as JSON. */
+/** Returns the active teleport path targets on the current map as JSON. */
 std::string GetTeleportPathTargets();
 
-/** Selects a visible teleport label as the path target. */
-std::string SetTeleportPathTarget(int event_id);
+/** Selects an active teleport event as the path target and optionally enables auto-walking. */
+std::string SetTeleportPathTarget(int event_id, bool auto_walk);
+
+/** Starts automatically walking to random reachable teleport destinations across maps. */
+std::string StartTeleportAutoExplore();
 
 /** Hides and clears the current teleport path. */
 void ClearTeleportPath();
 
 /** Refreshes the selected path when its map, target, or player position changes. */
 void UpdateTeleportPath();
+
+/** Updates the optional on-screen path distance and passability overlay. */
+void UpdatePathDebugOverlay();
 
 /** Removes labels owned by the current map scene. */
 void ClearTeleportDirections();

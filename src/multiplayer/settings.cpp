@@ -25,6 +25,7 @@ namespace Settings
 	bool joinMessages = true;
 	bool offscreenArrows = true;
 	bool teleportDirections = false;
+	bool pathDebugging = false;
 	bool mapInfoDisplay = false;
 	int chatBubbleFadeFrames = 60;
 	int chatBubbleFramesBeforeFade = 60;
@@ -114,6 +115,7 @@ namespace Settings
 			{ "Join messages", "Show info messages about players connecting to the game", SettingType::Switch, &joinMessages},
 			{ "Offscreen arrows", "Show arrows at screen edges pointing to offscreen players", SettingType::Switch, &offscreenArrows },
 			{ "Teleport directions", "Show the destination of teleport events", SettingType::Switch, &teleportDirections },
+			{ "Path debugging", "Show path distances on passable tiles and X on impassable tiles", SettingType::Switch, &pathDebugging },
 			{ "Map and tile info", "Show the current map ID and your tile coordinates", SettingType::Switch, &mapInfoDisplay }
 		};
 		return items;
@@ -193,6 +195,7 @@ namespace Settings
 					{ "Join messages", { "Mensajes de conexión", "Muestra avisos cuando otros jugadores se conectan al juego" } },
 					{ "Offscreen arrows", { "Flechas fuera de pantalla", "Muestra flechas en los bordes hacia jugadores fuera de pantalla" } },
 					{ "Teleport directions", { "Direcciones de teletransporte", "Muestra el destino de los eventos de teletransporte" } },
+					{ "Path debugging", { "Depuración de rutas", "Muestra distancias alcanzables y casillas no transitables" } },
 					{ "Map and tile info", { "Información de mapa y casilla", "Muestra el ID del mapa actual y tus coordenadas de casilla" } }
 				} },
 				{ "ru", {
@@ -215,6 +218,7 @@ namespace Settings
 					{ "Join messages", { "Сообщения о входе", "Показывать уведомления о подключении игроков к игре" } },
 					{ "Offscreen arrows", { "Стрелки за экраном", "Показывать стрелки у краёв экрана к игрокам вне экрана" } },
 					{ "Teleport directions", { "Направления телепортации", "Показывать место назначения событий телепортации" } },
+					{ "Path debugging", { "Отладка пути", "Показывать достижимые расстояния и непроходимые клетки" } },
 					{ "Map and tile info", { "Информация о карте и клетке", "Показывать ID карты и координаты вашей клетки" } }
 				} }
 			};

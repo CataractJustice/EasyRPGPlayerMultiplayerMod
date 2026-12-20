@@ -32,6 +32,7 @@ namespace Settings
 	extern bool joinMessages;
 	extern bool offscreenArrows;
 	extern bool teleportDirections;
+	extern bool pathDebugging;
 	extern bool mapInfoDisplay;
 
 	enum class SettingType { Switch, Range, Action };

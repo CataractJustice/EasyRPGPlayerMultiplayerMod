@@ -451,6 +451,10 @@ bool Game_Player::CheckActionEvent() {
 	return result || got_action;
 }
 
+bool Game_Player::TriggerActionEvent() {
+	return CheckActionEvent();
+}
+
 bool Game_Player::CheckEventTriggerHere(TriggerSet triggers, bool triggered_by_decision_key, bool face_player) {
 	if (InAirship()) {
 		return false;

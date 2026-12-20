@@ -61,6 +61,7 @@ public:
 	void ResetTeleportTarget(TeleportTarget tt = {});
 
 	bool TriggerEventAt(int x, int y, bool triggered_by_decision_key, bool face_player);
+	bool TriggerActionEvent();
 
 	/**
 	 * Sets the map, position and direction that the game player must have after the teleport is over
